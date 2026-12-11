@@ -463,8 +463,10 @@ PAGES.pengaturan = {
 
     <section class="card">
       <div class="card-head"><h3>${icon('school', 18)} Kelas & Wali Kelas</h3><button class="btn btn-primary btn-sm" id="save-kelas">${icon('save', 16)}<span>Simpan</span></button></div>
-      <p class="muted small">Isi/tempel nama wali kelas. Setiap kelas punya <b>link khusus</b> — bagikan ke wali kelasnya. Reset link bila link lama tersebar.</p>
+      <p class="muted small">Isi/tempel nama wali kelas. Setiap kelas punya <b>link khusus</b> — bagikan ke wali kelasnya. Reset link bila link lama tersebar.
+        Kelas baru: klik <b>Tambah kelas</b>, isi Level (angka, mis. 3) &amp; Rombel — Nama Kelas terisi otomatis. Kelas yang tidak dipakai lagi cukup dijadikan <b>Nonaktif</b> (data nilainya tetap tersimpan).</p>
       <div id="g-kelas"></div>
+      <div class="toolbar"><button class="btn btn-ghost btn-sm" id="add-kelas">${icon('plus', 16)}<span>Tambah kelas</span></button></div>
     </section>
 
     <section class="card">
@@ -537,14 +539,17 @@ PAGES.pengaturan = {
     // Kelas & walas
     const gK = new Grid($('#g-kelas'), {
       columns: [
-        { key: 'level', title: 'Level', width: 60, align: 'center' },
-        { key: 'rombel', title: 'Rombel', width: 120 },
-        { key: 'nama_kelas', title: 'Nama Kelas', width: 130 },
+        { key: 'level', title: 'Level', width: 60, align: 'center', validate: v => !/^\d{1,2}$/.test(String(v ?? '').trim()) ? 'Level harus angka (mis. 4)' : null },
+        { key: 'rombel', title: 'Rombel', width: 120, upper: true, validate: v => !String(v ?? '').trim() ? 'Rombel wajib diisi' : null },
+        { key: 'nama_kelas', title: 'Nama Kelas', width: 130, validate: (v, row, data) => v && data.some(x => x !== row && String(x.nama_kelas).trim().toLowerCase() === String(v).trim().toLowerCase()) ? 'Nama kelas sudah dipakai' : null },
         { key: 'nama_walas', title: 'Nama Wali Kelas', width: 230 },
         { key: 'token_walas', title: 'Link Wali Kelas', width: 230, readOnly: true, html: (v, r) => v ? `<span class="link-cell"><button class="btn-chip" data-copy="${esc(v)}">${icon('copy', 14)}Salin</button><button class="btn-chip" data-open="${esc(v)}">${icon('eye', 14)}Buka</button><button class="btn-chip warn" data-reset="${esc(r.id_kelas)}">${icon('refresh', 14)}Reset</button></span>` : '<small class="muted">Simpan untuk membuat link</small>', format: v => v ? walasLink(v) : '' }
       ],
-      data: JSON.parse(JSON.stringify(D.kelas())), newRow: () => ({ id_kelas: uid('K'), aktif: 'TRUE' })
+      data: JSON.parse(JSON.stringify((D.b.kelas || []).slice().sort(sortKelas))), newRow: () => ({ id_kelas: uid('K'), aktif: 'TRUE' })
     });
+    // kolom Aktif disisipkan sebelum kolom link
+    gK.setColumns(gK.o.columns.slice(0, 4).concat([{ key: 'aktif', title: 'Status', width: 95, align: 'center', options: [{ value: 'TRUE', label: 'Aktif' }, { value: 'FALSE', label: 'Nonaktif' }], format: v => String(v).toUpperCase() === 'FALSE' ? 'Nonaktif' : 'Aktif', parse: v => /^(false|nonaktif|tidak|0)$/i.test(String(v).trim()) ? 'FALSE' : 'TRUE' }], gK.o.columns.slice(4)));
+    $('#add-kelas').onclick = () => gK.addRows(1);
     $('#g-kelas').addEventListener('click', async e => {
       const c = e.target.closest('[data-copy]'), o = e.target.closest('[data-open]'), r = e.target.closest('[data-reset]');
       if (c) { await copyText(walasLink(c.dataset.copy)); toast('Link wali kelas tersalin'); }
@@ -555,7 +560,16 @@ PAGES.pengaturan = {
     });
     $('#save-kelas').onclick = e => withBusy(e.currentTarget, async () => {
       try {
-        await Api.call('saveRows', { table: 'Kelas', rows: gK.getDirty().map(clean), deletes: [] });
+        const titleCase = t => String(t).toLowerCase().replace(/(^|\s)\S/g, m => m.toUpperCase());
+        const batch = [], ci = gK.cols.findIndex(c => c.key === 'nama_kelas');
+        gK.data.forEach((r, i) => {
+          if (r.level && r.rombel && !String(r.nama_kelas || '').trim()) gK.setCell(i, ci, String(r.level).trim() + ' ' + titleCase(r.rombel), batch);
+        });
+        gK._commitBatch(batch, true);
+        if (hasGridErrors($('#g-kelas'))) return;
+        const rows = gK.getDirty().map(clean);
+        if (!rows.length) return toast('Tidak ada perubahan', 'info');
+        await Api.call('saveRows', { table: 'Kelas', rows, deletes: [] });
         gK.markClean(); await refreshBoot(); toast('Data kelas tersimpan');
       } catch (err) { toast(err.message, 'error'); }
     });
