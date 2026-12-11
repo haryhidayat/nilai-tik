@@ -346,6 +346,7 @@ PAGES.nilai = {
       </div>
       <div class="lihat-bar" id="nl-lihat"></div>
       <div class="hint">${icon('info', 16)}<span>Periode: <b>${esc(per.label || '-')}</b>. Klik ikon ${icon('edit', 14)} di judul kolom untuk mengubah/menghapus kolom.</span></div>
+      <div class="kosong-bar hidden" id="nl-kosong"></div>
       <div id="nl-grid">${skeleton(4)}</div>${gridHint()}</div>`;
 
     const kelas = () => D.kelasById(kelasId) || {};
@@ -364,6 +365,7 @@ PAGES.nilai = {
         const max = num(p.nilai_maks) || 100;
         return {
           key: p.id_penilaian, title: p.judul, width: 112, align: 'center', cls: 'num',
+          cellClass: v => (v === '' || v == null) ? 'kosong' : '',
           validate: v => v !== '' && v != null && (num(v) === null || num(v) < 0 || num(v) > max) ? `Nilai harus angka 0–${max}` : null,
           headerHtml: () => `<div class="ph"><span class="ph-title" title="${esc(p.judul)}">${esc(p.judul)}</span>
             <span class="ph-meta"><span class="tag tag-${p.jenis.toLowerCase()}">${esc(p.jenis)}</span>${tp ? `<span class="tag">${esc(tp.kode)}</span>` : ''}${!p.id_kelas ? '<span class="tag" title="Berlaku untuk semua rombel">semua</span>' : ''}</span>
@@ -376,7 +378,32 @@ PAGES.nilai = {
       return [[{ v: 'Rata-rata', span: 2, cls: 'ft-label', align: 'center' }, ...ps.map(p => {
         const v = data.map(r => num(r[p.id_penilaian])).filter(x => x !== null);
         return { v: v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length * 10) / 10 : '', align: 'center', cls: 'num' };
+      })], [{ v: 'Belum diisi', span: 2, cls: 'ft-label', align: 'center' }, ...ps.map(p => {
+        const k = data.filter(r => r[p.id_penilaian] === '' || r[p.id_penilaian] == null).length;
+        return { v: k ? k + ' siswa' : '✓ lengkap', align: 'center', cls: k ? 'ft-kosong' : 'ft-lengkap' };
       })]];
+    };
+    // Tanda nilai kosong: hitung, tampilkan, dan lompat ke sel kosong berikutnya
+    const kosongList = () => {
+      if (!grid) return [];
+      const out = [];
+      // urut per kolom (guru biasanya mengisi satu kolom dari atas ke bawah)
+      grid.cols.forEach((c, ci) => { if (c.cellClass) grid.getData().forEach((r, ri) => { if (r[c.key] === '' || r[c.key] == null) out.push([ri, ci]); }); });
+      return out;
+    };
+    const paintKosong = () => {
+      const box = $('#nl-kosong'); if (!box) return;
+      const k = kosongList();
+      box.classList.toggle('hidden', !k.length);
+      if (!k.length) { box.innerHTML = ''; return; }
+      const siswa = new Set(k.map(x => x[0])).size;
+      box.innerHTML = `${icon('alert', 16)}<span><b>${k.length} nilai belum diisi</b> (${siswa} siswa) — ditandai kuning. Tetap bisa disimpan.</span>
+        <button class="btn btn-ghost btn-sm" id="nl-lompat">${icon('right', 16)}<span>Lompat ke yang kosong</span></button>`;
+      $('#nl-lompat').onclick = () => {
+        const f = grid.focus || { r: -1, c: -1 };
+        const next = k.find(([r, c]) => c > f.c || (c === f.c && r > f.r)) || k[0];
+        grid.select(next[0], next[1]); grid.sink && grid.sink.focus({ preventScroll: true });
+      };
     };
     const build = () => {
       if (!nilaiMap) return;
@@ -384,12 +411,13 @@ PAGES.nilai = {
         grid = new Grid($('#nl-grid'), {
           columns: cols(), data: rowsData(), freeze: 2, allowInsert: false, rowNumbers: false, height: '62vh', footer,
           emptyText: 'Belum ada siswa di kelas ini.',
-          onChange: () => updateSaveBtn($('#nl-save'), countChanges())
+          onChange: () => { updateSaveBtn($('#nl-save'), countChanges()); paintKosong(); }
         });
       } else { grid.setColumns(cols()); }
+      paintKosong();
     };
     const countChanges = () => grid ? grid.getDirty().reduce((n, r) => n + Object.keys(r.__chg || {}).length, 0) : 0;
-    const reload = () => { grid && grid.setColumns(cols()); grid && grid.setData(rowsData()); updateSaveBtn($('#nl-save'), 0); };
+    const reload = () => { grid && grid.setColumns(cols()); grid && grid.setData(rowsData()); updateSaveBtn($('#nl-save'), 0); paintKosong(); };
 
     loadNilai(per.id_periode, map => {
       if (grid && grid.isDirty()) return;
@@ -417,6 +445,7 @@ PAGES.nilai = {
       if (deletedId) Object.keys(nilaiMap).forEach(k => { if (k.startsWith(deletedId + '|')) delete nilaiMap[k]; });
       grid.setColumns(cols());
       if (deletedId || !grid.isDirty()) grid.setData(rowsData());
+      paintKosong();
     };
     $('#nl-addcol').onclick = () => penilaianForm(null, kelas(), per, () => { grid.setColumns(cols()); grid.getData().forEach(r => { pens().forEach(p => { if (r[p.id_penilaian] === undefined) r[p.id_penilaian] = ''; }); }); grid.renderBody(); });
     $('#nl-quiz').onclick = () => quizPaste(grid, pens(), D.anggota(kelasId, per));
@@ -436,7 +465,9 @@ PAGES.nilai = {
         const m = {}; cache.nilai.forEach(([p, s, v]) => { m[p + '|' + s] = v; }); Object.assign(m, {});
         rows.forEach(x => { const k = x.id_penilaian + '|' + x.id_siswa; if (x.nilai === '') delete m[k]; else m[k] = x.nilai; });
         Store.set('nilai:' + per.id_periode, { id_periode: per.id_periode, nilai: Object.keys(m).map(k => [...k.split('|'), m[k]]) });
-        grid.markClean(); updateSaveBtn($('#nl-save'), 0); toast(`${rows.length} nilai tersimpan`);
+        grid.markClean(); updateSaveBtn($('#nl-save'), 0);
+        const sisa = kosongList().length;
+        toast(`${rows.length} nilai tersimpan` + (sisa ? ` · masih ${sisa} nilai kosong` : ''), sisa ? 'warn' : 'success', sisa ? 4000 : 2500);
       } catch (err) { toast(err.message, 'error'); }
     });
     return { isDirty: () => !!grid && grid.isDirty() };

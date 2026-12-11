@@ -695,3 +695,13 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .btn-icon.sm { width: 34px; height: 34px; }
 .pre { white-space: pre-line; }
 .pindah-table td:nth-child(6), .pindah-table td:nth-child(7), .pindah-table td:nth-child(3), .pindah-table td:nth-child(4) { white-space: nowrap; }
+
+/* ---------- Tanda nilai kosong (Bank Nilai) ---------- */
+.grid td.cell.kosong { background: #FFF6DD; }
+.grid td.cell.kosong::after { content: '–'; color: #C98A0B; font-weight: 700; }
+.grid td.cell.kosong.sel { background: #FCE9B5; }
+.grid tfoot .ft-kosong { color: var(--amber); font-weight: 700; font-size: 12.5px; }
+.grid tfoot .ft-lengkap { color: var(--g-700); font-weight: 600; font-size: 12.5px; }
+.kosong-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; border-radius: 12px; background: var(--amber-50); color: #8A5A00; font-size: 13.5px; }
+.kosong-bar > span { flex: 1 1 260px; }
+.kosong-bar svg { flex: none; }
