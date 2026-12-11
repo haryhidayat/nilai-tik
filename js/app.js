@@ -154,6 +154,7 @@ const NAV = [
   { sep: 'Penilaian' },
   { id: 'nilai', label: 'Bank Nilai', icon: 'table' },
   { id: 'rapor', label: 'Nilai Rapor', icon: 'report' },
+  { id: 'normalisasi', label: 'Normalisasi & Cek', icon: 'chart' },
   { id: 'arsip', label: 'Arsip Rapor', icon: 'archive' },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'settings' }
 ];

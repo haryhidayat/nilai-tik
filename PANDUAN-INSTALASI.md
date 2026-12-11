@@ -247,6 +247,17 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 3. Nilai & rapor tahun lalu **tetap tersimpan**: lihat menu **Arsip Rapor** (pilih tahun ajaran, geser ‹ › antar kelas) dan **Perkembangan Siswa** (grafik per anak dari kelas 4 sampai lulus).
 4. Link wali kelas tidak berubah, tetapi hanya menampilkan nilai **tahun ajaran berjalan**. Ganti nama wali kelas baru di **Pengaturan → Kelas & Wali Kelas** (nama walas lama tetap tercatat di arsip).
 
+### Normalisasi & cek nilai sebelum kirim rapor
+1. Susun kolom rapor di **Nilai Rapor**, lalu buka **Normalisasi & Cek** dan pilih level kelas.
+2. Isi **KKTP** dan pilih cara normalisasi:
+   - **Tanpa normalisasi**: nilai dikirim apa adanya, hanya diperiksa kewajarannya.
+   - **Katrol proporsional**: nilai terendah dinaikkan ke KKTP dan nilai lain ikut naik sebanding, jadi peringkat tetap. Satu nilai yang sangat rendah ikut menaikkan nilai semua siswa.
+   - **Naikkan ke KKTP**: hanya nilai di bawah KKTP yang dinaikkan ke KKTP.
+   - **Geser rata-rata**: semua nilai ditambah angka yang sama sampai rata-rata mencapai target.
+3. **Lingkup "Semua kelas bersama"** memakai satu patokan untuk seluruh rombel satu level, supaya adil antar kelas. Nilai tidak pernah diturunkan.
+4. Periksa tabel **Perbandingan Antar Kelas** dan **Cek Kelayakan** per siswa. **Tindak** berarti ada nilai kosong atau belum tuntas. **Periksa** berarti dikatrol banyak, nilai antar-kolom berbeda jauh (mungkin salah input), ASAS jauh dari nilai harian, nilai jauh di bawah rata-rata kelas, atau kehadiran rendah.
+5. Klik **Simpan Pengaturan**, lalu **Kirim ke Wali Kelas** (bisa dari halaman ini atau dari Nilai Rapor). Nilai di Bank Nilai tetap asli.
+
 ### Siswa keluar / pindah sekolah (kapan saja)
 1. Buka **Data Siswa**, klik baris siswanya (untuk beberapa siswa: klik baris pertama lalu Shift+klik baris terakhir), lalu klik **Keluar / Pindah**.
 2. Pilih alasan, isi tanggal dan keterangan (mis. sekolah tujuan), lalu klik **Tandai keluar**.

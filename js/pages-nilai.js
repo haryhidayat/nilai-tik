@@ -701,6 +701,9 @@ PAGES.rapor = {
           <div class="btn-row"><button class="btn btn-ghost btn-sm" id="rp-copy">${icon('copy', 16)}<span>Salin</span></button><button class="btn btn-ghost btn-sm" id="rp-xls">${icon('download', 16)}<span>Excel</span></button><button class="btn btn-primary btn-sm" id="rp-send">${icon('send', 16)}<span>Kirim ke Wali Kelas</span></button></div></div>
         <div class="tabs sm">${ks.map(x => { const s = st(x.id_kelas); return `<button class="tab ${x.id_kelas === tabK ? 'active' : ''}" data-tab="${x.id_kelas}">${esc(x.nama_kelas)} ${s ? (s.status === 'DITERIMA' ? `<span class="dot ok" title="Diterima"></span>` : `<span class="dot info" title="Terkirim"></span>`) : ''}</button>`; }).join('')}</div>
         <p class="muted small">Wali kelas: <b>${esc(k.nama_walas || '—')}</b> ${(() => { const s = st(tabK); return s ? `· Kiriman v${s.versi} ${s.status === 'DITERIMA' ? 'diterima ' + esc(String(s.waktu_terima).slice(0, 16)) : 'terkirim ' + esc(String(s.waktu_kirim).slice(0, 16))}` : '· belum dikirim'; })()}</p>
+        ${(() => { const c = normCfg(per, level); return c.metode === 'NONE'
+          ? `<p class="hint">${icon('info', 16)}<span>Sebelum mengirim, periksa kewajaran nilai semua kelas di <a href="#/normalisasi"><b>Normalisasi &amp; Cek Nilai</b></a>.</span></p>`
+          : `<p class="hint warn">${icon('chart', 16)}<span>Normalisasi aktif: <b>${esc(NORMA_METODE[c.metode])}</b> · KKTP ${esc(c.kktp)}. Tabel di bawah sudah memakai nilai hasil normalisasi. Ubah di <a href="#/normalisasi"><b>Normalisasi &amp; Cek Nilai</b></a>.</span></p>`; })()}
         <div id="rp-grid">${nilaiMap ? '' : skeleton(4)}</div>`;
       if (!nilaiMap) return;
       const hasil = hitung(tabK);
@@ -714,10 +717,14 @@ PAGES.rapor = {
       $('#rp-send').onclick = () => kirimModal(ks, st);
     };
 
-    const hitung = idK => hitungRapor({
-      periode: per, kelasId: idK, siswa: D.anggota(idK, per), penilaian: D.b.penilaian || [], nilaiMap: nilaiMap || {},
-      kolom: kolom.map(k => ({ label_kolom: k.label_kolom, tipe: k.tipe, sumber_penilaian: k.sumber.join(','), metode_gabung: k.metode_gabung })), rumus
-    });
+    // Hitung + normalisasi (pengaturan dari menu Normalisasi & Cek Nilai)
+    const hitung = idK => {
+      const cfg = normCfg(per, level);
+      const ids = cfg.metode === 'NONE' || cfg.lingkup === 'KELAS' ? [idK] : D.kelasByLevel(level).map(k => k.id_kelas);
+      if (!ids.includes(idK)) ids.push(idK);
+      return hitungRaporNorm({ per, kelasIds: ids, nilaiMap, cfg, rumus,
+        kolom: kolom.map(k => ({ label_kolom: k.label_kolom, tipe: k.tipe, sumber_penilaian: k.sumber.join(','), metode_gabung: k.metode_gabung })) })[idK];
+    };
 
     const kirimModal = (ks, st) => {
       if (dirty()) return toast('Simpan susunan kolom dulu sebelum mengirim.', 'warn');

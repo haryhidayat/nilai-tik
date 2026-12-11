@@ -39,9 +39,17 @@ function hitungRapor(p) {
     return { no: i + 1, id_siswa: s.id_siswa, nis: s.nis, nisn: s.nisn, nama: s.nama, jk: s.jk, vals, nr };
   });
 
-  // Ringkasan (Jumlah, Rata-rata, Tertinggi, Terendah)
-  const ncol = kolom.length + (adaNR ? 1 : 0);
-  const colVals = i => rows.map(r => i < kolom.length ? r.vals[i] : r.nr).filter(v => v !== null);
+  return {
+    adaNR, rumus,
+    kolom: kolom.map(k => ({ label: k.label_kolom, tipe: k.tipe })),
+    rows, summary: ringkasanRapor(rows, kolom.length, adaNR)
+  };
+}
+
+/** Ringkasan (Jumlah, Rata-rata, Tertinggi, Terendah) per kolom + NR. */
+function ringkasanRapor(rows, nkolom, adaNR) {
+  const ncol = nkolom + (adaNR ? 1 : 0);
+  const colVals = i => rows.map(r => i < nkolom ? r.vals[i] : r.nr).filter(v => v !== null && v !== undefined);
   const summary = { jumlah: [], rata: [], max: [], min: [] };
   for (let i = 0; i < ncol; i++) {
     const v = colVals(i);
@@ -51,11 +59,97 @@ function hitungRapor(p) {
     summary.max.push(v.length ? Math.max(...v) : null);
     summary.min.push(v.length ? Math.min(...v) : null);
   }
-  return {
-    adaNR,
-    kolom: kolom.map(k => ({ label: k.label_kolom, tipe: k.tipe })),
-    rows, summary
+  return summary;
+}
+
+/* ============================================================
+ *  NORMALISASI (katrol) — nilai tidak pernah diturunkan
+ *  metode: NONE | SKALA (katrol proporsional) | BAWAH (naikkan ke KKTP) | GESER (geser rata-rata)
+ *  lingkup: LEVEL (semua kelas satu level bersama) | KELAS (tiap kelas sendiri)
+ *  ke: NR (hanya NR) | SEMUA (tiap kolom, NR dihitung ulang)
+ * ============================================================ */
+const NORMA_DEFAULT = { metode: 'NONE', kktp: '75', atas: '', rata: '80', lingkup: 'LEVEL', ke: 'NR' };
+const NORMA_METODE = {
+  NONE: 'Tanpa normalisasi',
+  SKALA: 'Katrol proporsional',
+  BAWAH: 'Naikkan ke KKTP',
+  GESER: 'Geser rata-rata'
+};
+
+function normNilai(v, st, cfg) {
+  if (v === null || v === undefined || !st) return v;
+  const kk = num(cfg.kktp) ?? 75;
+  let nv = v;
+  if (cfg.metode === 'BAWAH') nv = Math.max(v, kk);
+  else if (cfg.metode === 'SKALA') {
+    if (st.min >= kk) return v;                       // semua sudah tuntas → tidak diubah
+    const tmax = Math.max(num(cfg.atas) ?? st.max, kk);
+    nv = st.max === st.min ? kk : kk + (v - st.min) / (st.max - st.min) * (tmax - kk);
+  } else if (cfg.metode === 'GESER') nv = v + Math.max(0, (num(cfg.rata) ?? 80) - st.mean);
+  return Math.min(100, Math.round(Math.max(v, nv)));
+}
+
+/** Terapkan normalisasi ke beberapa hasil hitungRapor (satu lingkup). Nilai asli disimpan di vals_asli / nr_asli. */
+function terapkanNorma(list, cfg) {
+  list.forEach(h => h.rows.forEach(r => { r.vals_asli = r.vals.slice(); r.nr_asli = r.nr; }));
+  if (!cfg || cfg.metode === 'NONE' || !list.length) return list;
+  const stat = get => {
+    const v = []; list.forEach(h => h.rows.forEach(r => { const x = get(r); if (x !== null && x !== undefined) v.push(x); }));
+    return v.length ? { min: Math.min(...v), max: Math.max(...v), mean: v.reduce((a, b) => a + b, 0) / v.length } : null;
   };
+  const h0 = list[0], nk = h0.kolom.length;
+  if (cfg.ke === 'SEMUA' || !h0.adaNR) {
+    for (let i = 0; i < nk; i++) {
+      const st = stat(r => r.vals_asli[i]);
+      list.forEach(h => h.rows.forEach(r => { r.vals[i] = normNilai(r.vals_asli[i], st, cfg); }));
+    }
+    if (h0.adaNR) list.forEach(h => h.rows.forEach(r => { r.nr = hitungNR(h.kolom, r.vals, h.rumus || {}); if (r.nr !== null && r.nr_asli !== null) r.nr = Math.max(r.nr, r.nr_asli); }));
+  } else {
+    const st = stat(r => r.nr_asli);
+    list.forEach(h => h.rows.forEach(r => { r.nr = normNilai(r.nr_asli, st, cfg); }));
+  }
+  list.forEach(h => { h.summary = ringkasanRapor(h.rows, nk, h.adaNR); h.norma = Object.assign({}, cfg); });
+  return list;
+}
+
+/** Nilai akhir satu siswa: NR, atau rata-rata kolom bila periode STS. */
+function nilaiAkhir(r, asli) {
+  const nr = asli ? r.nr_asli : r.nr;
+  if (nr !== null && nr !== undefined) return nr;
+  const v = (asli ? r.vals_asli || r.vals : r.vals).filter(x => x !== null && x !== undefined);
+  return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null;
+}
+
+/**
+ * Cek kelayakan nilai seorang siswa.
+ * ctx: {kktp, mean, sd (nilai akhir asli kelas), hadir: {pct, A, n} | null}
+ * → {lvl: 0 wajar | 1 periksa | 2 perlu tindakan, alasan: [..]}
+ */
+function cekKelayakan(r, h, ctx) {
+  const merah = [], kuning = [];
+  const kk = ctx.kktp;
+  const asli = r.vals_asli || r.vals;
+  const kosong = h.kolom.filter((k, i) => asli[i] === null || asli[i] === undefined).map(k => k.label);
+  if (kosong.length) merah.push('Nilai kosong: ' + kosong.join(', '));
+  const akhir = nilaiAkhir(r), akhirAsli = nilaiAkhir(r, true);
+  if (akhir !== null && akhir < kk) merah.push(`Belum tuntas (${akhir} < KKTP ${kk})`);
+  if (akhir !== null && akhirAsli !== null && akhir - akhirAsli >= 10) kuning.push(`Dikatrol cukup banyak (+${akhir - akhirAsli}, asli ${akhirAsli})`);
+  const ada = asli.filter(x => x !== null && x !== undefined);
+  if (ada.length >= 2 && Math.max(...ada) - Math.min(...ada) >= 30) kuning.push(`Nilai antar-kolom berbeda jauh (${Math.min(...ada)}–${Math.max(...ada)}), cek salah input`);
+  const iAsas = h.kolom.findIndex(k => k.tipe === 'ASAS');
+  const materi = h.kolom.map((k, i) => k.tipe === 'MATERI' ? asli[i] : null).filter(x => x !== null && x !== undefined);
+  if (iAsas >= 0 && asli[iAsas] !== null && asli[iAsas] !== undefined && materi.length) {
+    const m = Math.round(materi.reduce((a, b) => a + b, 0) / materi.length);
+    if (Math.abs(asli[iAsas] - m) >= 25) kuning.push(`ASAS ${asli[iAsas]} jauh dari rata-rata harian ${m}`);
+  }
+  if (akhirAsli !== null && ctx.sd > 0 && (akhirAsli - ctx.mean) / ctx.sd <= -2) kuning.push(`Jauh di bawah rata-rata kelas (${Math.round(ctx.mean)})`);
+  const hd = ctx.hadir;
+  if (hd && hd.n >= 4) {
+    if (hd.pct < 75) kuning.push(`Kehadiran rendah (${hd.pct}%)`);
+    if (hd.A >= 3) kuning.push(`Alpa ${hd.A} kali`);
+    if (akhir !== null && akhir >= 90 && hd.pct < 75) kuning.push('Nilai tinggi tetapi jarang hadir');
+  }
+  return { lvl: merah.length ? 2 : kuning.length ? 1 : 0, alasan: merah.concat(kuning) };
 }
 
 function hitungNR(kolom, vals, rumus) {
