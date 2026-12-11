@@ -8,6 +8,7 @@ Sesi Lab (bagikan materi, kursi menyala saat siswa masuk, upload tugas ≤ 10 MB
 Jurnal Mengajar · Daftar TP per level · Bank Nilai (tempel dari Quizizz) · Nilai Rapor (Materi 1…n, ASTS, ASAS, NR rata-rata/bobot) ·
 Halaman Wali Kelas (salin per kolom, unduh Excel, konfirmasi "sudah diterima") · Unduh Excel di semua laporan ·
 Tahun ajaran baru: tempel cerdas (cocok NISN/NIS), Kenaikan Kelas per anak, Arsip Rapor per tahun, grafik Perkembangan Siswa.
+Keamanan siswa: kartu kode kursi 4 angka (bisa dibuat ulang, kunci setelah 5x salah) dan saklar "Siswa bisa melihat nilai" (bawaan mati).
 
 ## Struktur
 

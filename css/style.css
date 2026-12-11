@@ -655,3 +655,22 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .lc-x b { display: block; color: var(--text); font-size: 11.5px; }
 @media (max-width: 560px) { .lc-x span:nth-child(even) { display: none; } .kelas-pick, .kelas-pick.wide { min-width: 0; flex: 1; } }
 @media print { #ar-body .paper { margin-top: 0; } .kelas-nav { display: none !important; } }
+
+/* ===== Kode kursi & sakelar nilai siswa ===== */
+.kk-card { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.kk-ic { width: 48px; height: 48px; border-radius: 14px; background: var(--g-50); color: var(--g-700); display: grid; place-items: center; flex: none; }
+.kk-txt { flex: 1; min-width: 260px; }
+.kk-txt h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.kk-txt p { margin: 0; }
+.kk-act { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 56vh; overflow: auto; }
+.kk-kartu { border: 1.5px dashed var(--line); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; }
+.kk-kartu span { font-weight: 800; color: var(--g-700); font-size: 16px; }
+.kk-kartu b { font-family: ui-monospace, 'Courier New', monospace; font-size: 18px; letter-spacing: 2px; }
+.lihat-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-radius: 12px; padding: 10px 14px; margin: 10px 0 0; font-size: 13px; }
+.lihat-bar.off { background: #EEF1F4; color: var(--text); }
+.lihat-bar.on { background: var(--g-50); color: var(--g-800); }
+.lihat-bar .small { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.kode-field { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; text-align: left; font-size: 14px; font-weight: 600; }
+.kode-field small { color: var(--muted); font-weight: 500; }
+.kode-input { font-size: 28px; letter-spacing: 14px; text-align: center; font-family: ui-monospace, 'Courier New', monospace; font-weight: 800; padding: 10px; }

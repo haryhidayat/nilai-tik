@@ -63,28 +63,41 @@ async function pickSeat(idSesi) {
     $('.denah').addEventListener('click', e => {
       const b = e.target.closest('.seat.filled'); if (!b) return;
       const s = seats[b.dataset.seat];
-      confirmSeat(d.sesi, s, !!lit[s.id_siswa]);
+      confirmSeat(d.sesi, s, !!lit[s.id_siswa], !!d.butuh_kode);
     });
   } catch (err) { toast(err.message, 'error'); loadSesi(); }
 }
 
-function confirmSeat(sesi, s, sudah) {
-  modal({
+function confirmSeat(sesi, s, sudah, butuhKode) {
+  const m = modal({
     title: 'Ini kamu?',
-    body: `<div class="s-confirm"><div class="s-seat-big">${esc(s.no_duduk)}</div><h3>${esc(s.nama)}</h3><p class="muted">${esc(sesi.nama_kelas)}</p>${sudah ? `<p class="warn-text">${icon('alert', 16)} Kursi ini sudah masuk dari komputer lain.</p>` : ''}</div>`,
+    body: `<div class="s-confirm"><div class="s-seat-big">${esc(s.no_duduk)}</div><h3>${esc(s.nama)}</h3><p class="muted">${esc(sesi.nama_kelas)}</p>${sudah ? `<p class="warn-text">${icon('alert', 16)} Kursi ini sudah masuk dari komputer lain.</p>` : ''}
+      ${butuhKode ? `<label class="kode-field"><span>Kode kursi <b>${esc(s.no_duduk)}</b> <small>(4 angka di kartu mejamu)</small></span>
+        <input class="input kode-input" id="s-kode" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Kode kursi 4 angka"></label>` : ''}</div>`,
     actions: [
       { label: 'Bukan, kembali' },
       { label: 'Ya, ini saya', cls: 'btn-primary', icon: 'check', onClick: btn => withBusy(btn, async () => {
         try {
-          const r = await Api.call('loginSiswa', { id_sesi: sesi.id_sesi, id_siswa: s.id_siswa, device: deviceId() }, { public: true, retries: 4 });
+          const kode = butuhKode ? $('#s-kode').value.replace(/\D/g, '') : '';
+          if (butuhKode && kode.length !== 4) { toast('Masukkan 4 angka kode kursi', 'warn'); $('#s-kode').focus(); return false; }
+          const r = await Api.call('loginSiswa', { id_sesi: sesi.id_sesi, id_siswa: s.id_siswa, device: deviceId(), kode }, { public: true, retries: 4 });
           S.login = { id_sesi: sesi.id_sesi, id_siswa: s.id_siswa, nama: s.nama, no_duduk: s.no_duduk };
           Store.set('siswaLogin', S.login); Store.set('siswaInfo', r.data);
           showRoom(r.data);
           toast('Selamat belajar, ' + s.nama.split(' ')[0] + '!');
-        } catch (err) { toast(err.message, 'error', 5000); return false; }
+        } catch (err) {
+          toast(err.message, 'error', 5000);
+          if (err.code === 'KODE' && $('#s-kode')) { $('#s-kode').value = ''; $('#s-kode').focus(); }
+          return false;
+        }
       }) }
     ]
   });
+  const k = $('#s-kode', m.el);
+  if (k) {
+    k.oninput = () => { k.value = k.value.replace(/\D/g, '').slice(0, 4); };
+    k.onkeydown = e => { if (e.key === 'Enter') $('.modal-foot .btn-primary', m.el).click(); };
+  }
 }
 
 /* ---------- 3. Ruang sesi ---------- */

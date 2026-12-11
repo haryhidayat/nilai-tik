@@ -247,6 +247,17 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 3. Nilai & rapor tahun lalu **tetap tersimpan**: lihat menu **Arsip Rapor** (pilih tahun ajaran, geser ‹ › antar kelas) dan **Perkembangan Siswa** (grafik per anak dari kelas 4 sampai lulus).
 4. Link wali kelas tidak berubah, tetapi hanya menampilkan nilai **tahun ajaran berjalan**. Ganti nama wali kelas baru di **Pengaturan → Kelas & Wali Kelas** (nama walas lama tetap tercatat di arsip).
 
+### Nilai di halaman siswa
+- Di **Bank Nilai** ada saklar **Siswa bisa melihat nilai**. Bawaannya **mati**, jadi tidak ada nilai apa pun yang muncul di halaman siswa.
+- Kalau saklar dinyalakan, yang tampil **hanya kolom yang ikon matanya terbuka** (klik ikon 👁 di judul kolom untuk membuka/menutup).
+
+### Kartu kode kursi (agar orang lain tidak bisa masuk sembarangan)
+1. Menu **Sesi Lab → Kode Kursi → Buat kode baru**. Akan dibuat 33 kode 4 angka acak, satu untuk setiap meja (A1–F6). **Satu set kartu dipakai semua kelas.**
+2. Klik **Lihat & cetak kartu**, cetak, gunting, lalu letakkan di setiap meja. Kumpulkan lagi setelah pelajaran.
+3. Saat masuk, siswa wajib mengetik kode di kartu mejanya. Kalau salah **5 kali**, siswa terkunci 5 menit. Guru bisa langsung membuka kuncinya: buka sesi → klik kursi siswa itu di denah → **Buka kunci**.
+4. Kalau ada kartu hilang atau kodenya bocor, klik **Buat kode baru**. Semua kartu lama langsung tidak berlaku, jadi cetak ulang semuanya.
+5. Saklar **Wajib kode** bisa dimatikan sementara, misalnya saat kartu belum dicetak.
+
 > 🔐 **Lupa sandi?** Buka spreadsheet **DB_NilaiLabkomku** → sheet **Users** → ubah kolom `password`. Jangan bagikan spreadsheet ini ke siapa pun.
 
 ---

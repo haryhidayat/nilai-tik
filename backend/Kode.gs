@@ -12,7 +12,7 @@
  */
 
 const APP_NAME = 'Nilai Labkomku';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const SCHEMA_VER = '2'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
 const TZ = 'Asia/Jakarta';
 const MAX_UPLOAD_MB = 10;
@@ -119,6 +119,7 @@ function route_(action, d, raw) {
     getKiriman: () => apiGetKiriman_(),
     getArsip: () => apiGetArsip_(d),
     riwayatNilai: () => apiRiwayatNilai_(d),
+    kodeKursi: () => apiKodeKursi_(d),
     dashboard: () => apiDashboard_(d)
   };
   if (!guru[action]) return { success: false, message: 'Action tidak dikenal: ' + action };
@@ -264,6 +265,7 @@ function apiSaveRows_(d) {
       writeTable_('Nilai', nilai);
     }
     if (table === 'Siswa') syncRiwayat_(rows, deletes);
+    if (table === 'Penilaian') cacheRemoveBig_('nilaiVisible');
     if (table === 'Siswa' && deletes.length) cacheRemovePrefix_('denah_');
     invalidate_();
     return ok_(rows, 'Tersimpan.');
@@ -476,6 +478,7 @@ function apiResetLogin_(d) {
     all.forEach(l => { if (l.id_sesi === d.id_sesi && (!d.id_siswa || l.id_siswa === d.id_siswa)) l.aktif = 'FALSE'; });
     writeTable_('LoginSesi', all);
     CacheService.getScriptCache().remove('login_' + d.id_sesi);
+    if (d.id_siswa) CacheService.getScriptCache().remove('kkgagal_' + d.id_sesi + '_' + d.id_siswa); // buka kunci salah kode
     return ok_(loginMap_(d.id_sesi), 'Login direset.');
   });
 }
@@ -535,7 +538,7 @@ function readSettings_Cached_() {
 function apiDenahSesi_(d) {
   const info = sesiInfo_(d.id_sesi);
   if (!info || !isSesiAktif_(info.sesi)) return { success: false, message: 'Sesi tidak aktif.' };
-  return ok_({ sesi: pickSesi_(info.sesi, info.kelas), seats: info.seats, login: Object.keys(loginMap_(d.id_sesi)) });
+  return ok_({ sesi: pickSesi_(info.sesi, info.kelas), seats: info.seats, login: Object.keys(loginMap_(d.id_sesi)), butuh_kode: !!kodeKursi_() });
 }
 
 /** Info sesi + daftar kursi (tanpa NIS/NISN) — di-cache. */
@@ -590,6 +593,8 @@ function apiLoginSiswa_(d) {
   const siswa = info.seats.find(s => s.id_siswa === d.id_siswa);
   if (!siswa) return { success: false, message: 'Siswa tidak terdaftar di kelas ini.' };
   if (!d.device) return { success: false, message: 'Perangkat tidak dikenali.' };
+  const cek = cekKodeKursi_(d, siswa);
+  if (cek) return cek;
 
   const quick = loginMap_(d.id_sesi)[d.id_siswa];
   if (quick && quick.device === d.device) return apiSiswaInfo_(d); // login ulang di PC yang sama
@@ -622,12 +627,72 @@ function apiSiswaInfo_(d) {
   if (!info) return { success: false, code: 'AUTH', message: 'Silakan pilih kursimu lagi.' };
   const me = info.seats.find(s => s.id_siswa === d.id_siswa);
   const kumpul = kumpulMap_(d.id_sesi)[d.id_siswa] || null;
-  const visible = nilaiVisible_()[d.id_siswa] || [];
+  const boleh = bool_(settingsFull_().siswa_lihat_nilai); // sakelar utama (default: tersembunyi)
+  const visible = boleh ? (nilaiVisible_()[d.id_siswa] || []) : [];
   const tampilSesi = visible.some(v => v.id_penilaian === info.sesi.id_penilaian);
   if (kumpul && !tampilSesi) { kumpul.nilai = ''; kumpul.komentar = ''; }
   return ok_({
     sesi: pickSesi_(info.sesi, info.kelas), aktif: isSesiAktif_(info.sesi),
     siswa: me, materi: info.materi, kumpul: kumpul, nilai: visible
+  });
+}
+
+/** Pengaturan lengkap (memakai cache bootstrap bila ada). Hanya untuk dipakai di server. */
+function settingsFull_() {
+  const boot = cacheGetBig_('boot');
+  return boot ? boot.settings : readSettings_();
+}
+
+// ============================================================
+//  KODE KURSI — kartu 4 angka di tiap meja (berlaku untuk semua kelas)
+// ============================================================
+
+/** Peta kursi → kode bila fitur aktif, selain itu null. */
+function kodeKursi_() {
+  const s = settingsFull_();
+  if (!bool_(s.kode_kursi_wajib)) return null;
+  try { const m = JSON.parse(s.kode_kursi || '{}'); return Object.keys(m).length ? m : null; } catch (e) { return null; }
+}
+
+/** null = lolos; selain itu objek gagal. Maks. 5 kali salah per siswa per sesi → kunci 5 menit. */
+function cekKodeKursi_(d, siswa) {
+  const map = kodeKursi_();
+  if (!map) return null;
+  const cache = CacheService.getScriptCache();
+  const key = 'kkgagal_' + d.id_sesi + '_' + d.id_siswa;
+  const gagal = Number(cache.get(key) || 0);
+  if (gagal >= 5) return { success: false, code: 'KODE_KUNCI', message: 'Terlalu banyak salah kode. Tunggu 5 menit atau minta bantuan guru.' };
+  const kode = String(d.kode || '').replace(/\D/g, '');
+  if (!kode) return { success: false, code: 'KODE', message: 'Masukkan kode kursi (4 angka di kartu mejamu).' };
+  if (kode !== String(map[siswa.no_duduk] || '')) {
+    cache.put(key, String(gagal + 1), 300);
+    return { success: false, code: 'KODE', message: 'Kode kursi salah. Periksa kartu di meja ' + siswa.no_duduk + '. (Sisa ' + Math.max(0, 4 - gagal) + ' kali)' };
+  }
+  cache.remove(key);
+  return null;
+}
+
+/** Guru: d.aksi = 'buat' (kode baru semua kursi) | 'wajib' (d.on true/false). */
+function apiKodeKursi_(d) {
+  return withLock_(() => {
+    const cur = readSettings_();
+    if (d.aksi === 'buat') {
+      const pakai = {}, map = {};
+      SEATS.forEach(k => {
+        let c;
+        do { c = String(Math.floor(1000 + Math.random() * 9000)); } while (pakai[c] || /^(\d)\1{3}$/.test(c));
+        pakai[c] = true; map[k] = c;
+      });
+      cur.kode_kursi = JSON.stringify(map);
+      cur.kode_kursi_dibuat = now_();
+      if (cur.kode_kursi_wajib === undefined || cur.kode_kursi_wajib === '') cur.kode_kursi_wajib = 'TRUE';
+    } else if (d.aksi === 'wajib') {
+      cur.kode_kursi_wajib = d.on ? 'TRUE' : 'FALSE';
+    } else return { success: false, message: 'Aksi tidak dikenal.' };
+    writeTable_('Pengaturan', Object.keys(cur).map(k => ({ key: k, value: cur[k] })));
+    invalidate_();
+    return ok_({ kode_kursi: cur.kode_kursi || '', kode_kursi_dibuat: cur.kode_kursi_dibuat || '', kode_kursi_wajib: cur.kode_kursi_wajib || 'FALSE' },
+      d.aksi === 'buat' ? 'Kode kursi baru dibuat. Kartu lama tidak berlaku lagi.' : 'Pengaturan kode kursi tersimpan.');
   });
 }
 

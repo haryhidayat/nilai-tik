@@ -27,7 +27,9 @@ PAGES.sesi = {
         <button class="btn btn-ghost" id="ss-link">${icon('link', 18)}<span>Salin link halaman siswa</span></button>
         <button class="btn btn-primary" id="ss-new">${icon('plus', 18)}<span>Buat Sesi</span></button>
       </div>
+      <section class="card kk-card" id="kk-card"></section>
       <div id="ss-list" class="sesi-grid">${skeleton(3)}</div>`;
+    paintKodeKursi($('#kk-card'));
     const draw = () => {
       const list = data.sesi.filter(s => !filter || s.id_kelas === filter)
         .sort((a, b) => (sesiStatus(b).k === 'ON') - (sesiStatus(a).k === 'ON') || String(b.tanggal + b.dibuat).localeCompare(String(a.tanggal + a.dibuat)));
@@ -238,9 +240,12 @@ function renderSesiDetail(el, id) {
     const st = $('#sd-start') || $('#sd-stop');
     st.onclick = e => withBusy(e.currentTarget, async () => { s = await setSesiStatus(s, $('#sd-start') ? 'AKTIF' : 'DITUTUP'); data = Store.get('sesi'); shell(); poll(); });
     $('#sd-denah').addEventListener('click', async e => {
-      const b = e.target.closest('.seat.lit'); if (!b) return;
+      const b = e.target.closest('.seat[data-id]'); if (!b || !b.dataset.id) return;
       const sw = siswa().find(x => x.id_siswa === b.dataset.id);
-      if (!sw || !await confirmBox('Reset login', `Reset login ${sw.nama}? Siswa bisa masuk lagi dari komputer lain.`, 'Reset')) return;
+      const masuk = b.classList.contains('lit');
+      if (!sw || !await confirmBox(masuk ? 'Reset login' : 'Buka kunci', masuk
+        ? `Reset login ${sw.nama}? Siswa bisa masuk lagi dari komputer lain.`
+        : `${sw.nama} belum masuk. Buka kunci bila ia terkunci karena salah kode kursi 5 kali?`, masuk ? 'Reset' : 'Buka kunci')) return;
       try { const r = await Api.call('resetLogin', { id_sesi: id, id_siswa: sw.id_siswa }); mon.login = r.data; paintDenah(); toast('Login ' + sw.nama + ' direset'); } catch (err) { toast(err.message, 'error'); }
     });
     $('#sd-absen').onclick = () => {
@@ -275,7 +280,8 @@ function renderSesiDetail(el, id) {
       $('#sd-tampil').onchange = async e => {
         const on = e.target.checked;
         if (!s.id_penilaian) return;
-        try { await Api.call('toggleTampil', { id_penilaian: s.id_penilaian, tampil: on }); D.patch('penilaian', l => l.map(p => p.id_penilaian === s.id_penilaian ? Object.assign(p, { tampil_ke_siswa: on ? 'TRUE' : 'FALSE' }) : p)); toast(on ? 'Nilai tugas kini terlihat oleh siswa' : 'Nilai tugas disembunyikan dari siswa'); }
+        try { await Api.call('toggleTampil', { id_penilaian: s.id_penilaian, tampil: on }); D.patch('penilaian', l => l.map(p => p.id_penilaian === s.id_penilaian ? Object.assign(p, { tampil_ke_siswa: on ? 'TRUE' : 'FALSE' }) : p));
+          toast(!on ? 'Nilai tugas disembunyikan dari siswa' : isTrue(D.settings().siswa_lihat_nilai) ? 'Nilai tugas kini terlihat oleh siswa' : 'Ditandai tampil — tapi sakelar utama "Siswa bisa melihat nilai" di Bank Nilai masih MATI', on && !isTrue(D.settings().siswa_lihat_nilai) ? 'warn' : 'success', 5000); }
         catch (err) { e.target.checked = !on; toast(err.message, 'error'); }
       };
       $('#sd-copy').onclick = async () => { await copyText(grid.allTSV(true)); toast('Daftar tugas tersalin'); };
@@ -338,11 +344,13 @@ PAGES.nilai = {
         <button class="btn btn-ghost btn-sm" id="nl-xls">${icon('download', 16)}<span>Excel</span></button>
         ${saveBtn('nl-save')}
       </div>
-      <div class="hint">${icon('info', 16)}<span>Periode: <b>${esc(per.label || '-')}</b>. Ikon ${icon('eye', 14)} = nilai terlihat oleh siswa. Klik ikon ${icon('edit', 14)} di judul kolom untuk mengubah/menghapus kolom.</span></div>
+      <div class="lihat-bar" id="nl-lihat"></div>
+      <div class="hint">${icon('info', 16)}<span>Periode: <b>${esc(per.label || '-')}</b>. Klik ikon ${icon('edit', 14)} di judul kolom untuk mengubah/menghapus kolom.</span></div>
       <div id="nl-grid">${skeleton(4)}</div>${gridHint()}</div>`;
 
     const kelas = () => D.kelasById(kelasId) || {};
     const pens = () => D.penilaian(per.id_periode, kelas());
+    saklarNilaiSiswa($('#nl-lihat'), () => grid && grid.setColumns(cols()));
     const rowsData = () => D.anggota(kelasId, per).map((s, i) => {
       const r = { id_siswa: s.id_siswa, no: i + 1, nama: s.nama };
       pens().forEach(p => { r[p.id_penilaian] = nilaiMap[p.id_penilaian + '|' + s.id_siswa] ?? ''; });
@@ -750,4 +758,105 @@ function raporInfo(k, per) {
     sekolah: s.nama_sekolah, semester: per.semester, ta: D.ta(per.id_ta).label, mapel: s.mata_pelajaran, kelas: k.nama_kelas, walas: k.nama_walas,
     kota: s.kota_ttd, tanggal: per.tgl_ttd ? fmtTgl(per.tgl_ttd) : fmtTgl(todayISO()), kepsek: s.nama_kepsek, guru: s.nama_guru, nipKepsek: s.nip_kepsek, nipGuru: s.nip_guru
   };
+}
+
+/* ============================================================
+ *  SAKELAR UTAMA: siswa bisa melihat nilai?
+ * ============================================================ */
+function setSetting(patch) {
+  State.boot.settings = Object.assign({}, State.boot.settings, patch);
+  Store.set('boot', State.boot);
+}
+function saklarNilaiSiswa(box, onChange) {
+  const paint = () => {
+    const on = isTrue(D.settings().siswa_lihat_nilai);
+    box.className = 'lihat-bar ' + (on ? 'on' : 'off');
+    box.innerHTML = `
+      <label class="switch"><input type="checkbox" id="lv-on" ${on ? 'checked' : ''}><span class="slider"></span><span>Siswa bisa melihat nilai</span></label>
+      <span class="small">${on
+        ? `Hanya kolom ber-ikon ${icon('eye', 14)} yang terlihat di halaman siswa. Kolom ber-ikon ${icon('eyeoff', 14)} tetap tersembunyi — klik ikonnya untuk mengubah.`
+        : `${icon('eyeoff', 14)} <b>Semua nilai tersembunyi</b> dari halaman siswa, apa pun ikon di kolomnya.`}</span>`;
+    $('#lv-on', box).onchange = async e => {
+      const v = e.target.checked;
+      try {
+        await Api.call('saveSettings', { siswa_lihat_nilai: v ? 'TRUE' : 'FALSE' });
+        setSetting({ siswa_lihat_nilai: v ? 'TRUE' : 'FALSE' }); paint(); onChange && onChange();
+        toast(v ? 'Siswa bisa melihat nilai pada kolom ber-ikon mata' : 'Semua nilai disembunyikan dari siswa');
+      } catch (err) { e.target.checked = !v; toast(err.message, 'error'); }
+    };
+  };
+  paint();
+}
+
+/* ============================================================
+ *  KODE KURSI — kartu 4 angka di tiap meja
+ * ============================================================ */
+function kodeMap() { try { return JSON.parse(D.settings().kode_kursi || '{}'); } catch (e) { return {}; } }
+function paintKodeKursi(box) {
+  if (!box) return;
+  const s = D.settings();
+  const ada = Object.keys(kodeMap()).length > 0;
+  const on = ada && isTrue(s.kode_kursi_wajib);
+  box.innerHTML = `
+    <div class="kk-ic">${icon('key', 24)}</div>
+    <div class="kk-txt"><h3>Kode Kursi ${on ? '<span class="badge b-ok">Aktif</span>' : '<span class="badge b-mute">Mati</span>'}</h3>
+      <p class="muted small">Siswa wajib mengetik <b>4 angka</b> dari kartu di mejanya saat masuk — orang lain tidak bisa masuk sembarangan. Satu set kartu dipakai semua kelas. ${ada ? `Kode dibuat ${esc(fmtTgl(String(s.kode_kursi_dibuat).slice(0, 10)))} ${esc(String(s.kode_kursi_dibuat).slice(11, 16))}.` : 'Belum ada kode.'}</p></div>
+    <div class="kk-act">
+      <label class="switch"><input type="checkbox" id="kk-on" ${on ? 'checked' : ''}><span class="slider"></span><span>Wajib kode</span></label>
+      ${ada ? `<button class="btn btn-ghost btn-sm" id="kk-lihat">${icon('printer', 16)}<span>Lihat &amp; cetak kartu</span></button>` : ''}
+      <button class="btn btn-soft btn-sm" id="kk-baru">${icon('refresh', 16)}<span>${ada ? 'Buat kode baru' : 'Buat kode kursi'}</span></button>
+    </div>`;
+  const simpan = d => { setSetting({ kode_kursi: d.kode_kursi, kode_kursi_dibuat: d.kode_kursi_dibuat, kode_kursi_wajib: d.kode_kursi_wajib }); paintKodeKursi(box); };
+  $('#kk-on', box).onchange = async e => {
+    const v = e.target.checked;
+    try {
+      const r = await Api.call('kodeKursi', ada ? { aksi: 'wajib', on: v } : { aksi: 'buat' });
+      simpan(r.data);
+      toast(v ? 'Kode kursi wajib. Siswa harus mengetik kode di kartu mejanya.' : 'Kode kursi dimatikan');
+      if (!ada && v) kartuKursiModal();
+    } catch (err) { e.target.checked = !v; toast(err.message, 'error'); }
+  };
+  $('#kk-baru', box).onclick = async e => {
+    if (ada && !await confirmBox('Buat kode baru', 'Semua kartu lama langsung tidak berlaku. Cetak lalu letakkan kartu baru di setiap meja. Lanjutkan?', 'Buat kode baru')) return;
+    withBusy(e.currentTarget, async () => {
+      try { const r = await Api.call('kodeKursi', { aksi: 'buat' }); simpan(r.data); toast(r.message); kartuKursiModal(); }
+      catch (err) { toast(err.message, 'error'); }
+    });
+  };
+  const l = $('#kk-lihat', box); l && (l.onclick = kartuKursiModal);
+}
+
+function kartuKursiModal() {
+  const map = kodeMap(), s = D.settings();
+  const urut = DENAH.semua().sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  const m = modal({
+    title: 'Kartu Kode Kursi', wide: true,
+    body: `<p class="muted small">Cetak, gunting, lalu tempel/letakkan di setiap meja. Kumpulkan lagi setelah pelajaran. Bila kartu hilang atau kodenya bocor, klik <b>Buat kode baru</b>.</p>
+      <div class="kk-grid">${urut.map(k => `<div class="kk-kartu"><span>${esc(k)}</span><b>${esc(map[k] || '—')}</b></div>`).join('')}</div>`,
+    actions: [{ label: 'Tutup' }, { label: 'Cetak kartu', cls: 'btn-primary', icon: 'printer', onClick: () => { cetakKartuKursi(map, s, urut); return false; } }]
+  });
+  return m;
+}
+
+function cetakKartuKursi(map, s, urut) {
+  const tgl = String(s.kode_kursi_dibuat || '').slice(0, 10);
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Kartu Kode Kursi</title><style>
+    @page { size: A4; margin: 10mm; }
+    * { box-sizing: border-box; } body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #111; }
+    .g { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .c { border: 1.5px dashed #888; height: 44mm; padding: 4mm 5mm; display: flex; flex-direction: column; justify-content: space-between; break-inside: avoid; }
+    .t { display: flex; justify-content: space-between; font-size: 9pt; color: #444; }
+    .m { display: flex; align-items: center; justify-content: space-between; }
+    .k { font-size: 30pt; font-weight: 800; color: #1F8A4C; }
+    .n { font-size: 30pt; font-weight: 800; letter-spacing: 4pt; font-family: 'Courier New', monospace; }
+    .f { font-size: 8pt; color: #666; }
+  </style></head><body><div class="g">${urut.map(k => `<div class="c">
+    <div class="t"><span>${esc(s.nama_sekolah || '')}</span><span>Lab Komputer</span></div>
+    <div class="m"><span class="k">${esc(k)}</span><span class="n">${esc(map[k] || '')}</span></div>
+    <div class="f">Kode kursi ${esc(k)} · ketik saat masuk sesi · jangan dibawa pulang${tgl ? ' · ' + esc(tgl) : ''}</div></div>`).join('')}</div></body></html>`;
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(fr);
+  fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+  setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 1500); }, 200);
 }
