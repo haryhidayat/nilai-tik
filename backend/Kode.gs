@@ -12,7 +12,8 @@
  */
 
 const APP_NAME = 'Nilai Labkomku';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
+const SCHEMA_VER = '2'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
 const TZ = 'Asia/Jakarta';
 const MAX_UPLOAD_MB = 10;
 
@@ -30,7 +31,8 @@ const SHEETS = {
   TahunAjaran:  ['id_ta', 'label', 'aktif'],
   Periode:      ['id_periode', 'id_ta', 'semester', 'jenis', 'label', 'ada_nr', 'tgl_ttd', 'aktif'],
   Kelas:        ['id_kelas', 'level', 'rombel', 'nama_kelas', 'nama_walas', 'token_walas', 'aktif'],
-  Siswa:        ['id_siswa', 'id_kelas', 'no_absen', 'nis', 'nisn', 'nama', 'jk', 'no_duduk', 'aktif'],
+  Siswa:        ['id_siswa', 'id_kelas', 'no_absen', 'nis', 'nisn', 'nama', 'jk', 'no_duduk', 'aktif', 'status'],
+  RiwayatKelas: ['id_ta', 'id_siswa', 'id_kelas', 'no_absen', 'no_duduk', 'diperbarui'],
   TP:           ['id_tp', 'level', 'semester', 'kode', 'deskripsi', 'urutan', 'aktif'],
   Penilaian:    ['id_penilaian', 'id_periode', 'level', 'id_kelas', 'judul', 'jenis', 'sumber', 'id_tp', 'tanggal', 'nilai_maks', 'tampil_ke_siswa', 'id_sesi'],
   Nilai:        ['id_penilaian', 'id_siswa', 'nilai', 'catatan', 'diperbarui'],
@@ -115,6 +117,8 @@ function route_(action, d, raw) {
     saveSusunan: () => apiSaveSusunan_(d),
     kirimNilai: () => apiKirimNilai_(d),
     getKiriman: () => apiGetKiriman_(),
+    getArsip: () => apiGetArsip_(d),
+    riwayatNilai: () => apiRiwayatNilai_(d),
     dashboard: () => apiDashboard_(d)
   };
   if (!guru[action]) return { success: false, message: 'Action tidak dikenal: ' + action };
@@ -186,6 +190,8 @@ function apiGantiSandi_(d) {
 function apiBootstrap_() {
   const cached = cacheGetBig_('boot');
   if (cached) return ok_(cached);
+  ensureSchema_();
+  backfillRiwayat_();
   const data = {
     settings: readSettings_(),
     tahunAjaran: readTable_('TahunAjaran'),
@@ -196,6 +202,7 @@ function apiBootstrap_() {
     penilaian: readTable_('Penilaian'),
     susunan: readTable_('SusunanRapor'),
     rumus: readTable_('RumusNR'),
+    riwayat: readTable_('RiwayatKelas').map(r => [r.id_ta, r.id_siswa, r.id_kelas, r.no_absen]),
     seats: SEATS,
     serverTime: now_()
   };
@@ -256,6 +263,7 @@ function apiSaveRows_(d) {
       const nilai = readTable_('Nilai').filter(n => deletes.indexOf(String(n.id_penilaian)) < 0);
       writeTable_('Nilai', nilai);
     }
+    if (table === 'Siswa') syncRiwayat_(rows, deletes);
     if (table === 'Siswa' && deletes.length) cacheRemovePrefix_('denah_');
     invalidate_();
     return ok_(rows, 'Tersimpan.');
@@ -263,15 +271,17 @@ function apiSaveRows_(d) {
 }
 
 function validateSiswa_(rows, deletes) {
-  const all = readTable_('Siswa').filter(s => deletes.indexOf(String(s.id_siswa)) < 0);
+  // Bandingkan hanya dengan siswa yang punya kelas di tahun ajaran aktif
+  const full = {};
+  readTable_('Siswa').forEach(s => { full[s.id_siswa] = s; });
   const map = {};
-  all.forEach(s => { map[s.id_siswa] = s; });
-  rows.forEach(r => { map[r.id_siswa] = Object.assign({}, map[r.id_siswa] || {}, r); });
+  siswaTA_().filter(s => deletes.indexOf(String(s.id_siswa)) < 0).forEach(s => { map[s.id_siswa] = s; });
+  rows.forEach(r => { map[r.id_siswa] = Object.assign({}, map[r.id_siswa] || full[r.id_siswa] || {}, r); });
   const seen = {};
   Object.keys(map).forEach(id => {
     const s = map[id];
     if (s.jk && ['L', 'P'].indexOf(String(s.jk).toUpperCase()) < 0) throw new Error('JK harus L/P: ' + s.nama);
-    if (!s.no_duduk) return;
+    if (!s.no_duduk || !bool_(s.aktif, true)) return;
     const seat = String(s.no_duduk).toUpperCase();
     if (SEATS.indexOf(seat) < 0) throw new Error('Nomor duduk tidak dikenal: ' + seat + ' (' + s.nama + ')');
     const k = s.id_kelas + '|' + seat;
@@ -536,7 +546,7 @@ function sesiInfo_(id_sesi) {
   const sesi = readTable_('Sesi').find(s => s.id_sesi === id_sesi);
   if (!sesi) return null;
   const kelas = readTable_('Kelas').find(k => k.id_kelas === sesi.id_kelas) || {};
-  const seats = readTable_('Siswa').filter(s => s.id_kelas === sesi.id_kelas && bool_(s.aktif, true) && s.no_duduk)
+  const seats = siswaTA_().filter(s => s.id_kelas === sesi.id_kelas && bool_(s.aktif, true) && s.no_duduk)
     .map(s => ({ id_siswa: s.id_siswa, nama: s.nama, jk: s.jk, no_duduk: s.no_duduk }));
   const materi = readTable_('MateriSesi').filter(m => m.id_sesi === id_sesi).map(m => ({ nama: m.nama, url: m.url, tipe: m.tipe, file_id: m.file_id }));
   const info = { sesi: sesi, kelas: { nama_kelas: kelas.nama_kelas, level: kelas.level }, seats: seats, materi: materi };
@@ -699,7 +709,10 @@ function apiKirimNilai_(d) {
   return withLock_(() => {
     const all = readTable_('KirimNilai');
     const t = now_();
+    const walas = {};
+    readTable_('Kelas').forEach(k => { walas[k.id_kelas] = k.nama_walas || ''; });
     const baru = (d.items || []).map(it => {
+      if (it.data && !it.data.walas) it.data.walas = walas[it.id_kelas] || ''; // nama walas dibekukan per kiriman
       const versi = all.filter(k => k.id_periode === d.id_periode && k.id_kelas === it.id_kelas).length + 1;
       const json = JSON.stringify(it.data);
       if (json.length > 49000) throw new Error('Data kelas ' + it.id_kelas + ' terlalu besar.');
@@ -709,6 +722,114 @@ function apiKirimNilai_(d) {
     CacheService.getScriptCache().remove('dash');
     return ok_(baru.map(b => ({ id_kirim: b.id_kirim, id_kelas: b.id_kelas, versi: b.versi, waktu_kirim: b.waktu_kirim, status: b.status })), baru.length + ' kelas terkirim ke wali kelas.');
   });
+}
+
+// ============================================================
+//  RIWAYAT KELAS PER TAHUN AJARAN
+// ============================================================
+
+/** Tahun ajaran dari periode aktif. */
+function taAktif_() { return (activePeriode_() || {}).id_ta || ''; }
+
+/** Siswa aktif yang punya kelas di tahun ajaran aktif (id_kelas menurut riwayat). */
+function siswaTA_() {
+  const ta = taAktif_();
+  const riw = readTable_('RiwayatKelas');
+  const all = readTable_('Siswa').filter(s => bool_(s.aktif, true));
+  if (!ta || !riw.length) return all;
+  const m = {};
+  riw.forEach(r => { if (r.id_ta === ta) m[r.id_siswa] = r.id_kelas; });
+  return all.filter(s => m[s.id_siswa]).map(s => Object.assign(s, { id_kelas: m[s.id_siswa] }));
+}
+
+/** Sekali saja: catat keanggotaan kelas saat ini ke tahun ajaran aktif. */
+function backfillRiwayat_() {
+  if (readTable_('RiwayatKelas').length) return;
+  const ta = taAktif_();
+  const siswa = readTable_('Siswa').filter(x => bool_(x.aktif, true) && x.id_kelas);
+  if (!ta || !siswa.length) return;
+  const t = now_();
+  writeTable_('RiwayatKelas', siswa.map(x => ({ id_ta: ta, id_siswa: x.id_siswa, id_kelas: x.id_kelas, no_absen: x.no_absen, no_duduk: x.no_duduk, diperbarui: t })));
+}
+
+/** Simpan kelas siswa untuk tahun ajaran aktif (tahun lalu tidak disentuh). */
+function syncRiwayat_(rows, deletes) {
+  const ta = taAktif_();
+  if (!ta) return;
+  const siswa = {};
+  readTable_('Siswa').forEach(x => { siswa[x.id_siswa] = x; });
+  const del = {};
+  (deletes || []).forEach(id => { del[id] = true; });
+  const changed = {};
+  rows.forEach(r => { changed[r.id_siswa] = true; });
+  const t = now_();
+  const keep = readTable_('RiwayatKelas').filter(r => !(r.id_ta === ta && (del[r.id_siswa] || changed[r.id_siswa])));
+  Object.keys(changed).forEach(id => {
+    const x = siswa[id];
+    if (!x || !bool_(x.aktif, true) || !x.id_kelas) return; // lulus / keluar → tidak punya kelas tahun ini
+    keep.push({ id_ta: ta, id_siswa: id, id_kelas: x.id_kelas, no_absen: x.no_absen, no_duduk: x.no_duduk, diperbarui: t });
+  });
+  writeTable_('RiwayatKelas', keep);
+}
+
+// ============================================================
+//  ARSIP RAPOR & PERKEMBANGAN SISWA
+// ============================================================
+
+/** Kiriman terakhir per (periode, kelas). */
+function latestKiriman_() {
+  const latest = {};
+  readTable_('KirimNilai').forEach(k => {
+    const key = k.id_periode + '|' + k.id_kelas;
+    if (!latest[key] || Number(k.versi) > Number(latest[key].versi)) latest[key] = k;
+  });
+  return Object.keys(latest).map(key => latest[key]);
+}
+
+/** Arsip Daftar Nilai Rapor satu periode: semua kelas yang pernah dikirim. */
+function apiGetArsip_(d) {
+  const kelas = {};
+  readTable_('Kelas').forEach(k => { kelas[k.id_kelas] = k; });
+  const list = latestKiriman_().filter(k => k.id_periode === d.id_periode).map(k => {
+    const kl = kelas[k.id_kelas] || {};
+    return { id_kirim: k.id_kirim, id_kelas: k.id_kelas, nama_kelas: kl.nama_kelas || k.id_kelas, level: kl.level, nama_walas: kl.nama_walas || '',
+             versi: k.versi, waktu_kirim: k.waktu_kirim, status: k.status, waktu_terima: k.waktu_terima, data: JSON.parse(k.data_json || '{}') };
+  });
+  return ok_(list);
+}
+
+/** Riwayat nilai rapor seorang siswa dari semua kiriman (lintas tahun ajaran). */
+function apiRiwayatNilai_(d) {
+  const per = {}, ta = {}, kelas = {};
+  readTable_('Periode').forEach(p => { per[p.id_periode] = p; });
+  readTable_('TahunAjaran').forEach(t => { ta[t.id_ta] = t; });
+  readTable_('Kelas').forEach(k => { kelas[k.id_kelas] = k; });
+  const id = String(d.id_siswa || ''), nisn = String(d.nisn || '').trim(), nis = String(d.nis || '').trim();
+  const nama = String(d.nama || '').toLowerCase().replace(/[^a-z]/g, '');
+  const avg = a => { const v = a.filter(x => x !== null && x !== '' && x !== undefined).map(Number); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length) : null; };
+  const out = [];
+  latestKiriman_().forEach(k => {
+    const data = JSON.parse(k.data_json || '{}');
+    if (!data.rows) return;
+    const match = r => (r[6] && r[6] === id) || (!r[6] && ((nisn && String(r[2]).trim() === nisn) || (nis && String(r[1]).trim() === nis) ||
+      (!nisn && !nis && nama && String(r[3]).toLowerCase().replace(/[^a-z]/g, '') === nama)));
+    const row = data.rows.find(match);
+    if (!row) return;
+    const kolom = data.kolom || [];
+    const akhir = r => r[5] !== null && r[5] !== undefined && r[5] !== '' ? Number(r[5]) : avg(r[4] || []);
+    const pick = (r, t) => avg((r[4] || []).filter((v, i) => kolom[i] && kolom[i].tipe === t));
+    const p = per[k.id_periode] || {};
+    out.push({
+      id_periode: k.id_periode, label: p.label || k.id_periode, semester: p.semester, jenis: p.jenis, id_ta: p.id_ta, tahun_ajaran: (ta[p.id_ta] || {}).label || '',
+      id_kelas: k.id_kelas, nama_kelas: (kelas[k.id_kelas] || {}).nama_kelas || k.id_kelas, nama_walas: data.walas || (kelas[k.id_kelas] || {}).nama_walas || '',
+      materi: pick(row, 'MATERI'), asts: pick(row, 'ASTS'), asas: pick(row, 'ASAS'), nr: row[5] === undefined || row[5] === '' ? null : row[5],
+      akhir: akhir(row), rata_kelas: avg(data.rows.map(akhir)), jumlah_siswa: data.rows.length,
+      kolom: kolom, nilai: row[4] || []
+    });
+  });
+  out.sort((a, b) => String(a.tahun_ajaran).localeCompare(String(b.tahun_ajaran)) ||
+    (a.semester === b.semester ? 0 : a.semester === 'Ganjil' ? -1 : 1) || (a.jenis === b.jenis ? 0 : a.jenis === 'STS' ? -1 : 1));
+  return ok_(out);
 }
 
 function apiGetKiriman_() {
@@ -721,7 +842,11 @@ function apiWalas_(d) {
   if (!kelas) return { success: false, code: 'TOKEN', message: 'Link tidak berlaku. Minta link terbaru ke Guru TIK.' };
   const periode = readTable_('Periode');
   const ta = readTable_('TahunAjaran');
-  const kiriman = readTable_('KirimNilai').filter(k => k.id_kelas === kelas.id_kelas);
+  const taAktif = (activePeriode_() || {}).id_ta;
+  const perTA = {};
+  readTable_('Periode').forEach(p => { perTA[p.id_periode] = p.id_ta; });
+  // Wali kelas hanya melihat nilai tahun ajaran berjalan (arsip tahun lalu ada di aplikasi guru)
+  const kiriman = readTable_('KirimNilai').filter(k => k.id_kelas === kelas.id_kelas && (!taAktif || perTA[k.id_periode] === taAktif));
   // ambil versi terakhir per periode
   const latest = {};
   kiriman.forEach(k => { if (!latest[k.id_periode] || Number(k.versi) > Number(latest[k.id_periode].versi)) latest[k.id_periode] = k; });
@@ -768,7 +893,7 @@ function apiDashboard_(d) {
     if (o.id_periode === (d.id_periode || '')) return ok_(o);
   }
   const kelas = readTable_('Kelas');
-  const siswa = readTable_('Siswa').filter(s => bool_(s.aktif, true));
+  const siswa = siswaTA_();
   const absen = readTable_('Absensi');
 
   // Kehadiran per kelas & per minggu (8 minggu terakhir)
@@ -873,9 +998,35 @@ function ss_() {
 }
 
 function sheet_(name) {
-  const sh = ss_().getSheetByName(name);
+  let sh = ss_().getSheetByName(name);
+  if (!sh && SHEETS[name]) sh = makeSheet_(ss_(), name);
   if (!sh) throw new Error('Sheet "' + name + '" tidak ada. Jalankan setupAppEnvironment() lagi.');
   return sh;
+}
+
+/** Buat sheet baru lengkap dengan header & format teks. */
+function makeSheet_(ss, name) {
+  const sh = ss.getSheetByName(name) || ss.insertSheet(name);
+  const h = SHEETS[name];
+  sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold').setBackground('#1E7A46').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  sh.getRange(1, 1, sh.getMaxRows(), h.length).setNumberFormat('@');
+  return sh;
+}
+
+/** Pastikan semua sheet & kolom sesuai SHEETS (jalan sekali setiap SCHEMA_VER berubah). */
+function ensureSchema_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('SCHEMA_VER') === SCHEMA_VER) return;
+  const ss = ss_();
+  Object.keys(SHEETS).forEach(name => {
+    const sh = ss.getSheetByName(name);
+    if (!sh) { makeSheet_(ss, name); return; }
+    const h = SHEETS[name];
+    const cur = sh.getRange(1, 1, 1, h.length).getValues()[0].map(String);
+    if (cur.join('|') !== h.join('|')) makeSheet_(ss, name);
+  });
+  props.setProperty('SCHEMA_VER', SCHEMA_VER);
 }
 
 function readTable_(name) {

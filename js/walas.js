@@ -22,14 +22,14 @@ function render() {
   $('#credit').textContent = s.kredit || APP.KREDIT;
   document.title = `Nilai ${s.mata_pelajaran || 'TIK'} · ${k.nama_kelas}`;
   if (!d.kiriman.length) {
-    $('#w-main').innerHTML = `<div class="card empty-state">${icon('inbox', 40)}<h2>Belum ada nilai</h2><p class="muted">Guru ${esc(s.mata_pelajaran || 'TIK')} belum mengirim nilai untuk kelas ini. Halaman ini akan menampilkan nilai setelah dikirim.</p></div>`;
+    $('#w-main').innerHTML = `<div class="card empty-state">${icon('inbox', 40)}<h2>Belum ada nilai</h2><p class="muted">Guru ${esc(s.mata_pelajaran || 'TIK')} belum mengirim nilai untuk kelas ini. Halaman ini menampilkan nilai tahun ajaran berjalan setelah dikirim.</p></div>`;
     return;
   }
   if (!W.pilih || !d.kiriman.find(x => x.id_periode === W.pilih)) W.pilih = d.kiriman[0].id_periode;
   const kr = d.kiriman.find(x => x.id_periode === W.pilih);
   const hasil = expandSnapshot(kr.data);
   const info = {
-    sekolah: s.nama_sekolah, semester: kr.semester, ta: kr.tahun_ajaran, mapel: s.mata_pelajaran, kelas: k.nama_kelas, walas: k.nama_walas,
+    sekolah: s.nama_sekolah, semester: kr.semester, ta: kr.tahun_ajaran, mapel: s.mata_pelajaran, kelas: k.nama_kelas, walas: kr.data.walas || k.nama_walas,
     kota: s.kota_ttd, tanggal: kr.tgl_ttd ? fmtTgl(kr.tgl_ttd) : fmtTgl(String(kr.waktu_kirim).slice(0, 10)), kepsek: s.nama_kepsek, guru: s.nama_guru, nipKepsek: s.nip_kepsek, nipGuru: s.nip_guru
   };
   const diterima = kr.status === 'DITERIMA';
@@ -58,7 +58,7 @@ function render() {
         ${s.logo ? `<img src="${s.logo}" alt="" class="paper-logo">` : ''}
         <div><h1>DAFTAR NILAI RAPOR</h1><h2>${esc(s.nama_sekolah || '')}</h2><h3>SEMESTER ${esc(String(kr.semester || '').toUpperCase())} TAHUN AJARAN ${esc(kr.tahun_ajaran || '')}</h3></div>
       </header>
-      <table class="paper-meta"><tr><td>Mata Pelajaran</td><td>: ${esc(s.mata_pelajaran || '')}</td></tr><tr><td>Kelas</td><td>: ${esc(k.nama_kelas)}</td></tr><tr><td>Wali Kelas</td><td>: ${esc(k.nama_walas || '')}</td></tr></table>
+      <table class="paper-meta"><tr><td>Mata Pelajaran</td><td>: ${esc(s.mata_pelajaran || '')}</td></tr><tr><td>Kelas</td><td>: ${esc(k.nama_kelas)}</td></tr><tr><td>Wali Kelas</td><td>: ${esc(info.walas || '')}</td></tr></table>
       <div id="w-grid"></div>
       <div class="paper-ttd">
         <div><p>Mengetahui</p><p>Kepala Sekolah</p><div class="ttd-space"></div><p class="ttd-name">${esc(s.nama_kepsek || '…………………………')}</p>${s.nip_kepsek ? `<p>NIP. ${esc(s.nip_kepsek)}</p>` : ''}</div>

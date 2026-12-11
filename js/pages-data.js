@@ -93,7 +93,7 @@ PAGES.siswa = {
     };
     $('#sw-save').onclick = e => withBusy(e.currentTarget, async () => {
       if (hasGridErrors($('#sw-grid'))) return;
-      const rows = grid.getDirty().map(r => {
+      let rows = grid.getDirty().map(r => {
         const o = clean(r);
         if (fixed) o.id_kelas = fixed;
         if (!o.no_absen) o.no_absen = String(grid.getData().indexOf(r) + 1);
@@ -101,6 +101,11 @@ PAGES.siswa = {
         return o;
       });
       const deleted = grid.takeDeleted();
+      // Tempel cerdas: siswa lama dikenali lewat NISN / NIS -> dipindah, bukan dibuat dobel
+      const hasil = await cocokkanSiswa(rows);
+      if (!hasil) { grid._deleted = deleted.concat(grid._deleted || []); return; }
+      const pindah = hasil.length !== rows.length || hasil.some((r, i) => r !== rows[i]);
+      rows = hasil;
       try {
         await Api.call('saveRows', { table: 'Siswa', rows, deletes: deleted.map(d => d.id_siswa) });
         D.patch('siswa', list => {
@@ -109,13 +114,116 @@ PAGES.siswa = {
           rows.forEach(r => { m[r.id_siswa] = Object.assign(m[r.id_siswa] || {}, r); });
           return Object.values(m);
         });
+        D.patchRiwayat(rows);
+        if (deleted.length) { const del = new Set(deleted.map(d => d.id_siswa)); D.patch('riwayat', l => l.filter(r => !(r[0] === D.taAktif() && del.has(r[1])))); }
         grid.markClean(); updateSaveBtn($('#sw-save'), 0);
+        if (pindah) { grid.setData(data()); refreshBoot().catch(() => {}); }
         toast(`${rows.length + deleted.length} perubahan data siswa tersimpan`);
       } catch (err) { grid._deleted = deleted.concat(grid._deleted || []); toast(err.message, 'error', 5000); }
     });
     return { isDirty: () => grid.isDirty() };
   }
 };
+
+/**
+ * TEMPEL CERDAS — baris baru dicocokkan ke siswa yang sudah ada (NISN dulu, lalu NIS).
+ * Siswa lama dipindahkan ke kelas tujuan (ID tetap → nilai lama tetap tersambung).
+ * @returns {Promise<Array|null>} baris yang siap disimpan, atau null bila dibatalkan
+ */
+function cocokkanSiswa(rows) {
+  const pool = D.b.siswa || [];
+  const ada = new Set(pool.map(s => s.id_siswa));
+  const baru = rows.filter(r => !ada.has(r.id_siswa));
+  if (!baru.length) return Promise.resolve(rows);
+  const lain = rows.filter(r => ada.has(r.id_siswa));
+  const norm = v => String(v ?? '').replace(/^'/, '').trim();
+  const nm = v => String(v || '').toLowerCase().replace(/[^a-z]/g, '');
+  const ta = D.taAktif(), taLabel = D.ta(ta).label || '-';
+  const riw = D.riwayat();
+  const dipakai = new Set(lain.map(r => r.id_siswa));
+  const items = baru.map(r => {
+    const nisn = norm(r.nisn), nis = norm(r.nis);
+    let m = null, by = '';
+    if (nisn) { m = pool.find(s => norm(s.nisn) === nisn); if (m) by = 'NISN'; }
+    if (!m && nis) { m = pool.find(s => norm(s.nis) === nis); if (m) by = 'NIS'; }
+    const it = { r, m, by, act: m ? 'pindah' : 'baru' };
+    if (m) {
+      it.dup = dipakai.has(m.id_siswa); dipakai.add(m.id_siswa);
+      it.beda = !!r.nama && nm(r.nama) !== nm(m.nama);
+      it.sama = m.id_kelas === r.id_kelas && m.aktif !== 'FALSE';
+      // sudah punya kelas lain DI TAHUN AJARAN AKTIF → kemungkinan lupa ganti tahun ajaran / salah tempel
+      it.bentrokTA = !it.sama && m.aktif !== 'FALSE' && !!m.id_kelas && riw.some(x => x.id_ta === ta && x.id_siswa === m.id_siswa && x.id_kelas === m.id_kelas);
+      if (it.dup || it.bentrokTA) it.act = 'lewati';
+      else if (it.beda) it.act = 'pindah_baru';
+    }
+    return it;
+  });
+  if (!items.some(i => i.m)) return Promise.resolve(rows); // semuanya siswa baru → simpan biasa
+
+  const kn = id => (D.kelasById(id) || {}).nama_kelas || '—';
+  const kelasLalu = m => {
+    const r = riw.filter(x => x.id_siswa === m.id_siswa).sort((a, b) => String(D.ta(b.id_ta).label).localeCompare(String(D.ta(a.id_ta).label)))[0];
+    return r ? `${kn(r.id_kelas)} · ${D.ta(r.id_ta).label || ''}` : kn(m.id_kelas);
+  };
+  const opsi = it => {
+    const tujuan = kn(it.r.id_kelas);
+    const o = [];
+    if (it.m) {
+      const v = it.sama ? 'Perbarui' : 'Pindahkan';
+      if (it.beda) o.push(['pindah_baru', v + ' & pakai nama baru'], ['pindah_lama', v + ' & pakai nama lama']);
+      else o.push(['pindah', it.sama ? 'Perbarui data siswa ini' : 'Pindahkan ke ' + tujuan]);
+      o.push(['baru', 'Jadikan siswa baru']);
+    } else o.push(['baru', 'Tambah sebagai siswa baru']);
+    o.push(['lewati', 'Lewati (jangan disimpan)']);
+    return o.map(([v, l]) => `<option value="${v}" ${v === it.act ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  };
+  const hasil = it => {
+    if (!it.m) return `<span class="badge b-info">${icon('plus', 12)}Tidak ditemukan</span>`;
+    if (it.dup) return `<span class="badge b-danger">${icon('x', 12)}Ganda di tempelan</span>`;
+    if (it.bentrokTA) return `<span class="badge b-danger">${icon('alert', 12)}Sudah di ${esc(kn(it.m.id_kelas))} (${esc(taLabel)})</span>`;
+    if (it.beda) return `<span class="badge b-warn">${icon('alert', 12)}Nama beda</span><small class="muted blk">Di data: “${esc(it.m.nama)}”</small>`;
+    return `<span class="badge b-ok">${icon('check', 12)}Cocok ${it.by}</span>`;
+  };
+  const n = f => items.filter(f).length;
+  const nCocok = n(i => i.m && !i.beda && !i.dup && !i.bentrokTA), nBaru = n(i => !i.m),
+    nBeda = n(i => i.m && i.beda && !i.dup && !i.bentrokTA), nBentrok = n(i => i.dup || i.bentrokTA);
+
+  return new Promise(resolve => {
+    let done = false;
+    const m = modal({
+      title: 'Cek data yang ditempel', wide: true,
+      onClose: () => { if (!done) resolve(null); },
+      body: `<p class="muted small">Sistem mencocokkan <b>NISN</b> dulu, lalu <b>NIS</b>. Siswa lama <b>dipindahkan</b> (nilai &amp; rapor lamanya tetap tersambung), bukan dibuat dobel.</p>
+        ${items.some(i => i.bentrokTA) ? `<div class="hint warn">${icon('alert', 16)}<span>Tahun ajaran aktif masih <b>${esc(taLabel)}</b>. Kalau ini daftar kelas <b>tahun ajaran baru</b>, buka menu <b>Kenaikan Kelas → Mulai Tahun Ajaran Baru</b> dulu, lalu tempel lagi.</span></div>` : ''}
+        <div class="chips">
+          <span class="badge b-ok big">${icon('check', 14)}${nCocok} siswa lama dikenali</span>
+          <span class="badge b-info big">${icon('plus', 14)}${nBaru} siswa baru</span>
+          <span class="badge b-warn big">${icon('alert', 14)}${nBeda} nama berbeda</span>
+          <span class="badge b-danger big">${icon('x', 14)}${nBentrok} bentrok</span>
+        </div>
+        <div class="match-wrap"><table class="mini-table match-table"><thead><tr><th>No</th><th>NISN</th><th>Nama (tempelan)</th><th>Hasil pencocokan</th><th>Kelas sebelumnya</th><th>Tindakan</th></tr></thead>
+        <tbody>${items.map((it, i) => `<tr class="${it.dup || it.bentrokTA ? 'row-bad' : it.beda ? 'row-warn' : ''}">
+          <td>${esc(it.r.no_absen || i + 1)}</td><td>${esc(norm(it.r.nisn) || '—')}</td><td>${esc(it.r.nama)}</td><td>${hasil(it)}</td>
+          <td>${it.m ? esc(kelasLalu(it.m)) + (it.m.aktif === 'FALSE' ? ` <small class="muted">(${esc(it.m.status || 'nonaktif')})</small>` : '') : '<span class="muted">— siswa pindahan?</span>'}</td>
+          <td><select class="input sm" data-i="${i}" aria-label="Tindakan untuk ${esc(it.r.nama)}">${opsi(it)}</select></td></tr>`).join('')}</tbody></table></div>
+        <p class="muted small">Nilai &amp; rapor tahun lalu tidak berubah. Siswa yang dilewati tetap ada di data lamanya.</p>`,
+      actions: [{ label: 'Batal' }, { label: 'Simpan', cls: 'btn-primary', icon: 'save', onClick: () => {
+        $$('select[data-i]', m.body).forEach(sel => { items[+sel.dataset.i].act = sel.value; });
+        const out = lain.slice();
+        items.forEach(it => {
+          if (it.act === 'lewati') return;
+          if (it.act === 'baru' || !it.m) { out.push(it.r); return; }
+          const r = it.r, o = { id_siswa: it.m.id_siswa, id_kelas: r.id_kelas, aktif: 'TRUE', status: '' };
+          ['no_absen', 'nis', 'nisn', 'jk'].forEach(k => { if (String(r[k] ?? '').trim() !== '') o[k] = r[k]; });
+          o.no_duduk = r.no_duduk || '';
+          o.nama = it.act === 'pindah_lama' ? it.m.nama : (r.nama || it.m.nama);
+          out.push(o);
+        });
+        done = true; resolve(out);
+      } }]
+    });
+  });
+}
 
 /* ============================================================
  *  PETA DUDUK

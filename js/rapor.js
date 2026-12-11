@@ -76,14 +76,14 @@ function hitungNR(kolom, vals, rumus) {
 function snapshotRapor(hasil) {
   return {
     kolom: hasil.kolom, adaNR: hasil.adaNR,
-    rows: hasil.rows.map(r => [r.no, r.nis, r.nisn, r.nama, r.vals, r.nr]),
+    rows: hasil.rows.map(r => [r.no, r.nis, r.nisn, r.nama, r.vals, r.nr, r.id_siswa || '']),
     summary: hasil.summary
   };
 }
 function expandSnapshot(snap) {
   return {
     kolom: snap.kolom, adaNR: snap.adaNR, summary: snap.summary,
-    rows: snap.rows.map(r => ({ no: r[0], nis: r[1], nisn: r[2], nama: r[3], vals: r[4], nr: r[5] }))
+    rows: snap.rows.map(r => ({ no: r[0], nis: r[1], nisn: r[2], nama: r[3], vals: r[4], nr: r[5], id_siswa: r[6] || '' }))
   };
 }
 

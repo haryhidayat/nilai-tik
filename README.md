@@ -6,7 +6,8 @@ Semua tabel berperilaku seperti spreadsheet: blok, **Ctrl+C / Ctrl+V** dari dan 
 **Fitur:** Dashboard · Semua Kelas · Data Siswa (NIS, NISN, Nama, JK, No Duduk) · Peta Duduk 33 kursi (A1–F6) ·
 Sesi Lab (bagikan materi, kursi menyala saat siswa masuk, upload tugas ≤ 10 MB) · Absensi H/S/I/A + statistik ·
 Jurnal Mengajar · Daftar TP per level · Bank Nilai (tempel dari Quizizz) · Nilai Rapor (Materi 1…n, ASTS, ASAS, NR rata-rata/bobot) ·
-Halaman Wali Kelas (salin per kolom, unduh Excel, konfirmasi "sudah diterima") · Unduh Excel di semua laporan.
+Halaman Wali Kelas (salin per kolom, unduh Excel, konfirmasi "sudah diterima") · Unduh Excel di semua laporan ·
+Tahun ajaran baru: tempel cerdas (cocok NISN/NIS), Kenaikan Kelas per anak, Arsip Rapor per tahun, grafik Perkembangan Siswa.
 
 ## Struktur
 

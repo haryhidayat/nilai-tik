@@ -19,8 +19,29 @@ const D = {
   kelasById(id) { return (this.b.kelas || []).find(k => k.id_kelas === id); },
   kelasByLevel(lv) { return this.kelas().filter(k => String(k.level) === String(lv)); },
   levels() { return Array.from(new Set(this.kelas().map(k => String(k.level)))).sort(); },
+  /** Siswa yang punya kelas di tahun ajaran aktif (kelas menurut riwayat tahun ini). */
   siswa(idKelas) {
-    return (this.b.siswa || []).filter(s => (!idKelas || s.id_kelas === idKelas) && s.aktif !== 'FALSE')
+    let list = this.b.siswa || [];
+    const riw = this.b.riwayat || [], ta = this.taAktif();
+    if (riw.length && ta) {
+      const m = {};
+      riw.forEach(r => { if (r[0] === ta) m[r[1]] = r[2]; });
+      list = list.filter(s => m[s.id_siswa]).map(s => m[s.id_siswa] === s.id_kelas ? s : Object.assign({}, s, { id_kelas: m[s.id_siswa] }));
+    }
+    return list.filter(s => (!idKelas || s.id_kelas === idKelas) && s.aktif !== 'FALSE')
+      .sort((a, b) => (num(a.no_absen) ?? 999) - (num(b.no_absen) ?? 999) || String(a.nama).localeCompare(String(b.nama)));
+  },
+  /** Tahun ajaran berjalan (dari periode aktif di Pengaturan). */
+  taAktif() { return (this.periodeById(this.settings().id_periode_aktif) || {}).id_ta || ''; },
+  /** Riwayat kelas: [{id_ta, id_siswa, id_kelas, no_absen}] */
+  riwayat() { return (this.b.riwayat || []).map(r => Array.isArray(r) ? { id_ta: r[0], id_siswa: r[1], id_kelas: r[2], no_absen: r[3] } : r); },
+  /** Anggota kelas pada tahun ajaran periode tsb (tahun berjalan = data siswa sekarang). */
+  anggota(idKelas, per) {
+    const ta = per && per.id_ta;
+    if (!ta || ta === this.taAktif() || !(this.b.riwayat || []).length) return this.siswa(idKelas);
+    const byId = {}; (this.b.siswa || []).forEach(s => { byId[s.id_siswa] = s; });
+    return this.riwayat().filter(r => r.id_ta === ta && r.id_kelas === idKelas && byId[r.id_siswa])
+      .map(r => Object.assign({}, byId[r.id_siswa], { id_kelas: r.id_kelas, no_absen: r.no_absen }))
       .sort((a, b) => (num(a.no_absen) ?? 999) - (num(b.no_absen) ?? 999) || String(a.nama).localeCompare(String(b.nama)));
   },
   periode() { return this.b.periode || []; },
@@ -33,6 +54,14 @@ const D = {
     return (this.b.penilaian || []).filter(p => (!idPeriode || p.id_periode === idPeriode) &&
       (!kelas || p.id_kelas === kelas.id_kelas || (!p.id_kelas && String(p.level) === String(kelas.level))))
       .sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)));
+  },
+  /** Catat kelas tahun ajaran aktif untuk baris siswa yang baru disimpan (optimistic). */
+  patchRiwayat(rows) {
+    const ta = this.taAktif(); if (!ta) return;
+    const byId = {}; (this.b.siswa || []).forEach(s => { byId[s.id_siswa] = s; });
+    const ids = new Set(rows.map(r => r.id_siswa));
+    this.patch('riwayat', list => list.filter(r => !(r[0] === ta && ids.has(r[1]))).concat(
+      rows.map(r => byId[r.id_siswa]).filter(s => s && s.aktif !== 'FALSE' && s.id_kelas).map(s => [ta, s.id_siswa, s.id_kelas, s.no_absen])));
   },
   /** Perbarui sebagian data boot (optimistic) dan simpan ke cache lokal. */
   patch(key, fn) { State.boot[key] = fn(State.boot[key] || []); Store.set('boot', State.boot); }
@@ -118,9 +147,12 @@ const NAV = [
   { id: 'siswa', label: 'Data Siswa', icon: 'users' },
   { id: 'denah', label: 'Peta Duduk', icon: 'seat' },
   { id: 'tp', label: 'Daftar TP', icon: 'target' },
+  { id: 'naik', label: 'Kenaikan Kelas', icon: 'grad' },
+  { id: 'perkembangan', label: 'Perkembangan Siswa', icon: 'trend' },
   { sep: 'Penilaian' },
   { id: 'nilai', label: 'Bank Nilai', icon: 'table' },
   { id: 'rapor', label: 'Nilai Rapor', icon: 'report' },
+  { id: 'arsip', label: 'Arsip Rapor', icon: 'archive' },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'settings' }
 ];
 

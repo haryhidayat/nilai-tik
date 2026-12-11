@@ -343,7 +343,7 @@ PAGES.nilai = {
 
     const kelas = () => D.kelasById(kelasId) || {};
     const pens = () => D.penilaian(per.id_periode, kelas());
-    const rowsData = () => D.siswa(kelasId).map((s, i) => {
+    const rowsData = () => D.anggota(kelasId, per).map((s, i) => {
       const r = { id_siswa: s.id_siswa, no: i + 1, nama: s.nama };
       pens().forEach(p => { r[p.id_penilaian] = nilaiMap[p.id_penilaian + '|' + s.id_siswa] ?? ''; });
       return r;
@@ -411,7 +411,7 @@ PAGES.nilai = {
       if (deletedId || !grid.isDirty()) grid.setData(rowsData());
     };
     $('#nl-addcol').onclick = () => penilaianForm(null, kelas(), per, () => { grid.setColumns(cols()); grid.getData().forEach(r => { pens().forEach(p => { if (r[p.id_penilaian] === undefined) r[p.id_penilaian] = ''; }); }); grid.renderBody(); });
-    $('#nl-quiz').onclick = () => quizPaste(grid, pens(), D.siswa(kelasId));
+    $('#nl-quiz').onclick = () => quizPaste(grid, pens(), D.anggota(kelasId, per));
     $('#nl-copy').onclick = async () => { await copyText(grid.allTSV(true)); toast('Tabel nilai tersalin'); };
     $('#nl-xls').onclick = () => {
       const c = cols(); const k = kelas();
@@ -635,7 +635,7 @@ PAGES.rapor = {
     };
 
     const hitung = idK => hitungRapor({
-      periode: per, kelasId: idK, siswa: D.siswa(idK), penilaian: D.b.penilaian || [], nilaiMap: nilaiMap || {},
+      periode: per, kelasId: idK, siswa: D.anggota(idK, per), penilaian: D.b.penilaian || [], nilaiMap: nilaiMap || {},
       kolom: kolom.map(k => ({ label_kolom: k.label_kolom, tipe: k.tipe, sumber_penilaian: k.sumber.join(','), metode_gabung: k.metode_gabung })), rumus
     });
 

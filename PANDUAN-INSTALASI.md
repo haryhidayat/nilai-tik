@@ -239,6 +239,14 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 7. **Bank Nilai** → tambah kolom nilai / tempel dari Quizizz. **Nilai Rapor** → *Isi otomatis per TP* → atur ASTS/ASAS/NR → **Simpan Susunan** → **Kirim ke Wali Kelas**.
 8. Pantau di **Dashboard**: kehadiran, rata-rata nilai, tugas masuk, dan status "Nilai sudah diterima" dari wali kelas.
 
+### Tahun ajaran baru (setiap Juli)
+1. Menu **Kenaikan Kelas → Mulai Tahun Ajaran Baru** → isi mis. `2027/2028` → otomatis dibuat STS/SAS Ganjil & Genap, dan semua kelas tampil **kosong** untuk tahun baru.
+2. Isi kelas dengan salah satu cara:
+   - **Tempel (paling cepat):** menu **Data Siswa** → pilih kelas → tempel daftar dari Excel sekolah → **Simpan**. Siswa lama dikenali lewat **NISN** (lalu NIS) dan **dipindahkan**, bukan dibuat dobel. Muncul jendela cek: cocok ✓, siswa baru ＋, nama beda !, bentrok ✕.
+   - **Per anak:** menu **Kenaikan Kelas** → pilih kelas asal → atur tujuan tiap anak (kelas baru, tinggal kelas, Lulus, Keluar) → **Proses**. Kelas 6 otomatis disarankan **Lulus**.
+3. Nilai & rapor tahun lalu **tetap tersimpan**: lihat menu **Arsip Rapor** (pilih tahun ajaran, geser ‹ › antar kelas) dan **Perkembangan Siswa** (grafik per anak dari kelas 4 sampai lulus).
+4. Link wali kelas tidak berubah, tetapi hanya menampilkan nilai **tahun ajaran berjalan**. Ganti nama wali kelas baru di **Pengaturan → Kelas & Wali Kelas** (nama walas lama tetap tercatat di arsip).
+
 > 🔐 **Lupa sandi?** Buka spreadsheet **DB_NilaiLabkomku** → sheet **Users** → ubah kolom `password`. Jangan bagikan spreadsheet ini ke siapa pun.
 
 ---
@@ -257,6 +265,7 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 | `Updates were rejected…` | Repo GitHub sudah berisi README | `git pull --rebase origin main` lalu `git push` |
 | `LF will be replaced by CRLF` | Peringatan format baris Windows | Abaikan — bukan error |
 | Data di Sheet diedit manual tapi aplikasi masih menampilkan data lama | Cache server (maks. 30 menit) | Di editor Apps Script jalankan fungsi **`bersihkanCache`**, lalu muat ulang |
+| Fitur baru tidak muncul / error "Action tidak dikenal" | `Kode.gs` di Apps Script belum diperbarui | Tempel `Kode.gs` terbaru → **Kelola deployment** → ✏️ → **Versi baru** → Terapkan |
 | "Sesi login berakhir" | Token login guru kedaluwarsa (7 hari) | Login lagi |
 | Siswa: "Kamu sudah masuk dari komputer lain" | Siswa pindah PC | Di **Sesi Lab → Buka**, klik kursinya yang menyala → **Reset login** |
 | Banyak siswa login bersamaan, ada yang lambat | Batas antrean Google Apps Script | Aplikasi otomatis mencoba ulang; tunggu beberapa detik |
