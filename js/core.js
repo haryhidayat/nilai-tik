@@ -318,7 +318,7 @@ function confirmBox(title, message, okLabel = 'Ya, lanjutkan', danger = false) {
   return new Promise(res => {
     let done = false;
     modal({
-      title, body: `<p class="muted">${esc(message)}</p>`,
+      title, body: `<p class="muted pre">${esc(message)}</p>`,
       actions: [
         { label: 'Batal', onClick: () => { done = true; res(false); } },
         { label: okLabel, cls: danger ? 'btn-danger' : 'btn-primary', onClick: () => { done = true; res(true); } }

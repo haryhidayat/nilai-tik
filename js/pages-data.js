@@ -32,6 +32,7 @@ PAGES.siswa = {
           ${fixed ? '' : kelasSelect('sw-kelas', kelasId, true)}
           <span class="grow"></span>
           <button class="btn btn-ghost btn-sm" id="sw-add">${icon('plus', 16)}<span>Tambah baris</span></button>
+          <button class="btn btn-ghost btn-sm" id="sw-keluar">${icon('logout', 16)}<span>Keluar / Pindah</span></button>
           <button class="btn btn-ghost btn-sm" id="sw-del">${icon('trash', 16)}<span>Hapus baris terpilih</span></button>
           <button class="btn btn-ghost btn-sm" id="sw-copy">${icon('copy', 16)}<span>Salin semua</span></button>
           <button class="btn btn-ghost btn-sm" id="sw-xls">${icon('download', 16)}<span>Excel</span></button>
@@ -83,7 +84,16 @@ PAGES.siswa = {
     $('#sw-del').onclick = async () => {
       const s = grid._rect(); if (!s) return toast('Pilih baris yang ingin dihapus dulu.', 'info');
       const n = s.r2 - s.r1 + 1;
-      if (await confirmBox('Hapus siswa', `Hapus ${n} baris terpilih? (Berlaku setelah klik Simpan)`, 'Hapus', true)) grid.deleteSelectedRows();
+      const lama = grid.getData().slice(s.r1, s.r2 + 1).filter(r => !r.__new).length;
+      if (await confirmBox('Hapus siswa', `Hapus ${n} baris terpilih? (Berlaku setelah klik Simpan)` +
+        (lama ? `\n\nHapus hanya untuk data yang salah ketik / dobel. Siswa yang keluar atau pindah sekolah sebaiknya pakai tombol "Keluar / Pindah" agar nilai dan riwayatnya tetap tersimpan.` : ''), 'Hapus', true)) grid.deleteSelectedRows();
+    };
+    $('#sw-keluar').onclick = () => {
+      const s = grid._rect(); if (!s) return toast('Pilih (klik) baris siswa yang keluar dulu. Bisa beberapa baris sekaligus.', 'info', 4000);
+      if (grid.isDirty()) return toast('Simpan dulu perubahan di tabel, baru tandai siswa keluar.', 'warn', 4000);
+      const list = grid.getData().slice(s.r1, s.r2 + 1).filter(r => !r.__new && r.id_siswa);
+      if (!list.length) return toast('Baris terpilih belum tersimpan.', 'info');
+      keluarModal(list, { onDone: () => { grid.setData(data()); order(); } });
     };
     $('#sw-copy').onclick = async () => { await copyText(grid.allTSV(true)); toast('Seluruh tabel tersalin'); };
     $('#sw-xls').onclick = () => {

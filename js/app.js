@@ -150,6 +150,7 @@ const NAV = [
   { id: 'tp', label: 'Daftar TP', icon: 'target' },
   { id: 'naik', label: 'Kenaikan Kelas', icon: 'grad' },
   { id: 'perkembangan', label: 'Perkembangan Siswa', icon: 'trend' },
+  { id: 'pindah', label: 'Riwayat Siswa Pindah', icon: 'logout' },
   { sep: 'Penilaian' },
   { id: 'nilai', label: 'Bank Nilai', icon: 'table' },
   { id: 'rapor', label: 'Nilai Rapor', icon: 'report' },

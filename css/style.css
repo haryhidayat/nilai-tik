@@ -681,3 +681,17 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .font-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border: 1px dashed var(--line, #d7dde3); border-radius: 12px; margin: 4px 0 14px; }
 .font-pick .fp-prev { flex: 1 1 220px; min-width: 0; font-size: 22px; font-weight: 800; color: var(--g-700); line-height: 1.25; overflow-wrap: anywhere; }
 .font-pick .fp-prev small { display: block; font-family: var(--font); font-size: 12px; font-weight: 500; color: var(--muted, #6b7785); letter-spacing: 0; }
+
+/* ---------- Siswa keluar / pindah ---------- */
+.kel-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; max-height: 120px; overflow: auto; }
+.kel-list .chip { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 999px; background: var(--line-2); font-size: 13px; font-weight: 600; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
+.kpis.kpis-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 760px) { .kpis.kpis-3 { grid-template-columns: 1fr; } }
+.pindah-table td.ket { max-width: 260px; color: var(--muted); }
+.pindah-table .aksi { text-align: right; white-space: nowrap; }
+.row-act { display: inline-flex; gap: 4px; align-items: center; }
+.btn-icon.sm { width: 34px; height: 34px; }
+.pre { white-space: pre-line; }
+.pindah-table td:nth-child(6), .pindah-table td:nth-child(7), .pindah-table td:nth-child(3), .pindah-table td:nth-child(4) { white-space: nowrap; }

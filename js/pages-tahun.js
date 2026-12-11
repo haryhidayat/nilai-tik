@@ -143,7 +143,7 @@ PAGES.naik = {
       const ubah = rows.filter(r => r.v && r.v !== r.awal);
       if (!ubah.length) return toast('Tidak ada perubahan', 'info');
       const out = ubah.map(r => r.v === 'LULUS' || r.v === 'KELUAR'
-        ? { id_siswa: r.s.id_siswa, aktif: 'FALSE', status: r.v, no_duduk: '' }
+        ? Object.assign({ id_siswa: r.s.id_siswa, aktif: 'FALSE', status: r.v, no_duduk: '' }, r.v === 'KELUAR' ? { tgl_keluar: hariIni(), alasan_keluar: 'Pindah sekolah' } : {})
         : { id_siswa: r.s.id_siswa, id_kelas: r.v, aktif: 'TRUE', status: '', no_duduk: r.v === r.s.id_kelas ? (r.s.no_duduk || '') : '' });
       try {
         await Api.call('saveRows', { table: 'Siswa', rows: out, deletes: [] });
@@ -388,3 +388,120 @@ function lineChart(d) {
     <div class="lc-x">${d.map((x, i) => `<span style="left:${X(i)}%"><b>${esc(x.nama_kelas)}</b>${esc(x.jenis + ' ' + (x.semester === 'Ganjil' ? 'Gjl' : 'Gnp'))}</span>`).join('')}</div>
   </div>`;
 }
+
+/* ============================================================
+ *  SISWA KELUAR / PINDAH SEKOLAH
+ * ============================================================ */
+const ALASAN_KELUAR = ['Pindah sekolah', 'Berhenti / putus sekolah', 'Pindah domisili', 'Lainnya'];
+const hariIni = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/** Siswa yang sudah keluar (bukan lulus). */
+const daftarKeluar = () => (D.b.siswa || []).filter(s => s.aktif === 'FALSE' && s.status !== 'LULUS');
+
+/** Tandai siswa keluar / pindah. list: objek siswa. edit=true → hanya ubah keterangan. */
+function keluarModal(list, { edit = false, onDone } = {}) {
+  const s0 = list[0] || {};
+  const body = `
+    <div class="kel-list">${list.map(s => `<span class="chip">${esc(s.nama)} <small class="muted">${esc(namaKelas(s.id_kelas))}</small></span>`).join('')}</div>
+    <div class="form-grid">
+      <label class="field"><span>Alasan</span><select class="input" id="kl-alasan">${ALASAN_KELUAR.map(a => `<option ${a === (s0.alasan_keluar || ALASAN_KELUAR[0]) ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+      <label class="field"><span>Tanggal keluar</span><input class="input" type="date" id="kl-tgl" value="${esc(edit && s0.tgl_keluar ? s0.tgl_keluar : hariIni())}"></label>
+    </div>
+    <label class="field"><span>Keterangan (opsional)</span><input class="input" id="kl-ket" placeholder="mis. pindah ke SDIT ... di Cirebon" value="${esc(edit ? s0.ket_keluar || '' : '')}"></label>
+    ${edit ? '' : `<div class="hint">${icon('info', 16)}<span>Siswa dikeluarkan dari daftar kelas, absensi, Bank Nilai, dan denah. <b>Nilai yang sudah ada tetap tersimpan</b> di arsip &amp; Perkembangan Siswa, dan siswa bisa diaktifkan lagi dari menu <b>Riwayat Siswa Pindah</b>.</span></div>`}`;
+  modal({
+    title: edit ? 'Ubah keterangan keluar' : `Keluar / pindah — ${list.length} siswa`, body,
+    actions: [{ label: 'Batal' }, { label: edit ? 'Simpan' : 'Tandai keluar', cls: edit ? 'btn-primary' : 'btn-danger', icon: edit ? 'save' : 'logout', onClick: async b => {
+      const tgl = $('#kl-tgl').value, alasan = $('#kl-alasan').value, ket = $('#kl-ket').value.trim();
+      if (!tgl) { toast('Isi tanggal keluar', 'error'); return false; }
+      const rows = list.map(s => Object.assign({ id_siswa: s.id_siswa, tgl_keluar: tgl, alasan_keluar: alasan, ket_keluar: ket },
+        edit ? {} : { aktif: 'FALSE', status: 'KELUAR', no_duduk: '' }));
+      b.disabled = true;
+      try {
+        await Api.call('saveRows', { table: 'Siswa', rows, deletes: [] });
+        await refreshBoot();
+        toast(edit ? 'Keterangan tersimpan' : `${rows.length} siswa ditandai keluar. Lihat di menu Riwayat Siswa Pindah.`, 'success', 4500);
+        onDone && onDone();
+      } catch (err) { b.disabled = false; toast(err.message, 'error', 5000); return false; }
+    } }]
+  });
+}
+
+/** Aktifkan kembali siswa yang keluar ke sebuah kelas. */
+function aktifkanModal(s, onDone) {
+  const kelas = D.kelas().filter(k => k.aktif !== 'FALSE');
+  const asal = kelas.some(k => k.id_kelas === s.id_kelas) ? s.id_kelas : (kelas[0] || {}).id_kelas;
+  modal({
+    title: 'Aktifkan kembali ' + s.nama,
+    body: `<label class="field"><span>Masuk ke kelas (tahun ajaran ${esc(D.ta(D.taAktif()).label || '')})</span><select class="input" id="ak-kelas">
+      ${D.levels().map(lv => `<optgroup label="Kelas ${lv}">${D.kelasByLevel(lv).filter(k => k.aktif !== 'FALSE').map(k => `<option value="${k.id_kelas}" ${k.id_kelas === asal ? 'selected' : ''}>${esc(k.nama_kelas)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+      <p class="muted small">Nomor absen diletakkan di urutan terakhir kelas. Atur nomor duduknya lagi di <b>Peta Duduk</b>.</p>`,
+    actions: [{ label: 'Batal' }, { label: 'Aktifkan', cls: 'btn-primary', icon: 'check', onClick: async b => {
+      const id_kelas = $('#ak-kelas').value;
+      const no = D.siswa(id_kelas).reduce((m, x) => Math.max(m, num(x.no_absen) || 0), 0) + 1;
+      b.disabled = true;
+      try {
+        await Api.call('saveRows', { table: 'Siswa', rows: [{ id_siswa: s.id_siswa, id_kelas, no_absen: String(no), no_duduk: '', aktif: 'TRUE', status: '', tgl_keluar: '', alasan_keluar: '', ket_keluar: '' }], deletes: [] });
+        await refreshBoot();
+        toast(`${s.nama} aktif lagi di ${namaKelas(id_kelas)}`, 'success');
+        onDone && onDone();
+      } catch (err) { b.disabled = false; toast(err.message, 'error', 5000); return false; }
+    } }]
+  });
+}
+
+PAGES.pindah = {
+  title: 'Riwayat Siswa Pindah', sub: 'Siswa yang keluar atau pindah sekolah — nilainya tetap tersimpan',
+  render(el) {
+    let cari = '', thn = 'semua';
+    const tahunOf = s => String(s.tgl_keluar || '').slice(0, 4);
+    const draw = () => {
+      const all = daftarKeluar().sort((a, b) => String(b.tgl_keluar || '').localeCompare(String(a.tgl_keluar || '')) || String(a.nama).localeCompare(String(b.nama)));
+      const tahun = Array.from(new Set(all.map(tahunOf).filter(Boolean))).sort().reverse();
+      const q = cari.toLowerCase();
+      const list = all.filter(s => (thn === 'semua' || tahunOf(s) === thn) &&
+        (!q || [s.nama, s.nis, s.nisn, s.ket_keluar, namaKelas(s.id_kelas)].some(v => String(v || '').toLowerCase().includes(q))));
+      const ini = all.filter(s => tahunOf(s) === String(new Date().getFullYear())).length;
+      const pindah = all.filter(s => /pindah/i.test(s.alasan_keluar || 'Pindah')).length;
+      el.innerHTML = `
+        <section class="kpis kpis-3">
+          ${kpi('logout', 'Total keluar', all.length, 'sejak aplikasi dipakai', 'navy')}
+          ${kpi('calendar', 'Tahun ' + new Date().getFullYear(), ini, 'siswa keluar tahun ini', 'amber')}
+          ${kpi('door', 'Pindah sekolah', pindah, 'sisanya berhenti / lainnya', 'teal')}
+        </section>
+        <div class="card">
+          <div class="toolbar wrap">
+            <label class="field-inline search"><span class="sr-only">Cari</span>${icon('search', 16)}<input class="input" id="pd-cari" placeholder="Cari nama / NISN / keterangan" value="${esc(cari)}"></label>
+            <label class="field-inline"><span>Tahun keluar</span><select class="input" id="pd-thn"><option value="semua">Semua</option>${tahun.map(t => `<option ${t === thn ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+            <span class="grow"></span>
+            <button class="btn btn-ghost btn-sm" id="pd-xls">${icon('download', 16)}<span>Excel</span></button>
+          </div>
+          ${list.length ? `<div class="match-wrap tall"><table class="mini-table pindah-table"><thead><tr><th>No</th><th>Nama Siswa</th><th>NIS</th><th>NISN</th><th>JK</th><th>Kelas terakhir</th><th>Tanggal keluar</th><th>Alasan</th><th>Keterangan</th><th class="aksi">Aksi</th></tr></thead>
+            <tbody>${list.map((s, i) => `<tr><td>${i + 1}</td><td><b>${esc(s.nama)}</b></td><td>${esc(s.nis || '—')}</td><td>${esc(s.nisn || '—')}</td><td>${esc(s.jk || '')}</td><td>${esc(namaKelas(s.id_kelas))}</td>
+              <td>${s.tgl_keluar ? fmtTgl(s.tgl_keluar) : '<span class="muted">—</span>'}</td>
+              <td>${s.alasan_keluar ? `<span class="badge ${/pindah/i.test(s.alasan_keluar) ? 'b-info' : 'b-warn'}">${esc(s.alasan_keluar)}</span>` : '<span class="muted">—</span>'}</td>
+              <td class="ket">${esc(s.ket_keluar || '')}</td>
+              <td class="aksi"><div class="row-act">
+                <button class="btn-icon sm" data-act="lihat" data-id="${s.id_siswa}" data-tip="Lihat nilai & perkembangan" aria-label="Lihat perkembangan ${esc(s.nama)}">${icon('trend', 17)}</button>
+                <button class="btn-icon sm" data-act="ubah" data-id="${s.id_siswa}" data-tip="Ubah keterangan" aria-label="Ubah keterangan ${esc(s.nama)}">${icon('edit', 17)}</button>
+                <button class="btn btn-soft btn-sm" data-act="aktif" data-id="${s.id_siswa}">${icon('undo', 15)}<span>Aktifkan</span></button></div></td></tr>`).join('')}</tbody></table></div>`
+            : `<div class="empty-state">${icon('users', 34)}<p>${all.length ? 'Tidak ada yang cocok dengan pencarian.' : 'Belum ada siswa yang keluar atau pindah.'}</p>
+               <p class="muted small">Untuk mencatat siswa keluar: buka <b>Data Siswa</b>, pilih baris siswanya, lalu klik <b>Keluar / Pindah</b>.</p></div>`}
+        </div>`;
+      const inp = $('#pd-cari');
+      inp.oninput = () => { cari = inp.value; const pos = inp.selectionStart; draw(); const n = $('#pd-cari'); n.focus(); n.setSelectionRange(pos, pos); };
+      $('#pd-thn').onchange = e => { thn = e.target.value; draw(); };
+      $('#pd-xls').onclick = () => {
+        const aoa = [['No', 'Nama Siswa', 'NIS', 'NISN', 'JK', 'Kelas terakhir', 'Tanggal keluar', 'Alasan', 'Keterangan'],
+          ...list.map((s, i) => [i + 1, s.nama, s.nis || '', s.nisn || '', s.jk || '', namaKelas(s.id_kelas), s.tgl_keluar ? fmtTgl(s.tgl_keluar) : '', s.alasan_keluar || '', s.ket_keluar || ''])];
+        exportXlsx('Riwayat Siswa Pindah', [{ name: 'Siswa Pindah', aoa, textCols: [2, 3], cols: [6, 30, 10, 14, 5, 14, 18, 22, 40].map(w => ({ wch: w })) }]);
+      };
+      $$('[data-act]', el).forEach(b => b.onclick = () => {
+        const s = (D.b.siswa || []).find(x => x.id_siswa === b.dataset.id); if (!s) return;
+        if (b.dataset.act === 'lihat') { Store.set('pkKelas', '_ALUMNI'); Store.set('pkSiswa', s.id_siswa); location.hash = '#/perkembangan'; }
+        if (b.dataset.act === 'ubah') keluarModal([s], { edit: true, onDone: draw });
+        if (b.dataset.act === 'aktif') aktifkanModal(s, draw);
+      });
+    };
+    draw();
+  }
+};

@@ -12,8 +12,8 @@
  */
 
 const APP_NAME = 'Nilai Labkomku';
-const APP_VERSION = '1.3.0';
-const SCHEMA_VER = '2'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
+const APP_VERSION = '1.4.0';
+const SCHEMA_VER = '3'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
 const TZ = 'Asia/Jakarta';
 const MAX_UPLOAD_MB = 10;
 
@@ -31,7 +31,7 @@ const SHEETS = {
   TahunAjaran:  ['id_ta', 'label', 'aktif'],
   Periode:      ['id_periode', 'id_ta', 'semester', 'jenis', 'label', 'ada_nr', 'tgl_ttd', 'aktif'],
   Kelas:        ['id_kelas', 'level', 'rombel', 'nama_kelas', 'nama_walas', 'token_walas', 'aktif'],
-  Siswa:        ['id_siswa', 'id_kelas', 'no_absen', 'nis', 'nisn', 'nama', 'jk', 'no_duduk', 'aktif', 'status'],
+  Siswa:        ['id_siswa', 'id_kelas', 'no_absen', 'nis', 'nisn', 'nama', 'jk', 'no_duduk', 'aktif', 'status', 'tgl_keluar', 'alasan_keluar', 'ket_keluar'],
   RiwayatKelas: ['id_ta', 'id_siswa', 'id_kelas', 'no_absen', 'no_duduk', 'diperbarui'],
   TP:           ['id_tp', 'level', 'semester', 'kode', 'deskripsi', 'urutan', 'aktif'],
   Penilaian:    ['id_penilaian', 'id_periode', 'level', 'id_kelas', 'judul', 'jenis', 'sumber', 'id_tp', 'tanggal', 'nilai_maks', 'tampil_ke_siswa', 'id_sesi'],
