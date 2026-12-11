@@ -247,6 +247,9 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 3. Nilai & rapor tahun lalu **tetap tersimpan**: lihat menu **Arsip Rapor** (pilih tahun ajaran, geser ‹ › antar kelas) dan **Perkembangan Siswa** (grafik per anak dari kelas 4 sampai lulus).
 4. Link wali kelas tidak berubah, tetapi hanya menampilkan nilai **tahun ajaran berjalan**. Ganti nama wali kelas baru di **Pengaturan → Kelas & Wali Kelas** (nama walas lama tetap tercatat di arsip).
 
+### Font judul (mis. Renfrew)
+Menu **Pengaturan → Sekolah & Kop Rapor → Unggah font**, lalu pilih file `.ttf`/`.otf`/`.woff`. Nama sekolah di kop rapor, arsip, halaman wali kelas, halaman siswa, dan kartu kode kursi langsung memakai font itu. Font hanya diunduh sekali per komputer, jadi halaman tetap cepat. Untuk file Excel, font **Renfrew** harus ter-install di komputer yang membukanya. Excel tidak bisa membawa font sendiri.
+
 ### Nilai di halaman siswa
 - Di **Bank Nilai** ada saklar **Siswa bisa melihat nilai**. Bawaannya **mati**, jadi tidak ada nilai apa pun yang muncul di halaman siswa.
 - Kalau saklar dinyalakan, yang tampil **hanya kolom yang ikon matanya terbuka** (klik ikon 👁 di judul kolom untuk membuka/menutup).

@@ -18,6 +18,7 @@ function brand(s) {
   if (!s) return;
   if (s.logo) $('#s-logo').innerHTML = `<img src="${s.logo}" alt="Logo sekolah">`;
   $('#s-school').textContent = s.nama_sekolah || '';
+  FontJudul.pasang(s);
   $('#s-app').textContent = s.nama_aplikasi || APP.NAMA;
   $('#credit').textContent = s.kredit || APP.KREDIT;
 }

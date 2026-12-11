@@ -335,3 +335,33 @@ async function withBusy(btn, fn) {
   btn.disabled = true; btn.classList.add('loading');
   try { return await fn(); } finally { btn.disabled = false; btn.classList.remove('loading'); }
 }
+
+/* ---------- Font judul (mis. Renfrew untuk nama sekolah) ----------
+ * Font diunggah guru di Pengaturan, disimpan di Drive, lalu disimpan di
+ * browser (localStorage) per versi — jadi hanya diunduh sekali. */
+const FontJudul = {
+  css: '', nama: '', _ver: null, _mem: null,
+  async pasang(s) {
+    s = s || {};
+    const ver = s.font_judul_ver || '';
+    if (ver === this._ver) return;
+    this._ver = ver;
+    if (!ver) { this.terapkan(null); Store.del('fontJudul'); return; }
+    let f = this._mem || Store.get('fontJudul');
+    if (f && f.ver === ver) { this.terapkan(f); return; }
+    try {
+      const r = await Api.call('fontJudul');
+      f = r.data;
+      if (f && f.base64) { this._mem = f; Store.set('fontJudul', f); this.terapkan(f); }
+    } catch (e) { /* gagal unduh: pakai font bawaan */ }
+  },
+  terapkan(f) {
+    let st = document.getElementById('font-judul-css');
+    if (!f) { if (st) st.remove(); this.css = ''; this.nama = ''; document.documentElement.classList.remove('ada-font-judul'); return; }
+    this.nama = f.nama || '';
+    this.css = `@font-face{font-family:'FontJudul';src:url(data:${f.mime || 'font/ttf'};base64,${f.base64});font-display:swap}`;
+    if (!st) { st = document.createElement('style'); st.id = 'font-judul-css'; document.head.appendChild(st); }
+    st.textContent = this.css;
+    document.documentElement.classList.add('ada-font-judul');
+  }
+};

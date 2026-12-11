@@ -674,3 +674,10 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .kode-field { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; text-align: left; font-size: 14px; font-weight: 600; }
 .kode-field small { color: var(--muted); font-weight: 500; }
 .kode-input { font-size: 28px; letter-spacing: 14px; text-align: center; font-family: ui-monospace, 'Courier New', monospace; font-weight: 800; padding: 10px; }
+
+/* ---------- Font judul (nama sekolah) ---------- */
+.ada-font-judul .paper-kop h2, .ada-font-judul .f-judul,
+.ada-font-judul #s-school, .ada-font-judul #w-school, .ada-font-judul #login-school.is-school { font-family: 'FontJudul', var(--font); letter-spacing: .01em; }
+.font-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border: 1px dashed var(--line, #d7dde3); border-radius: 12px; margin: 4px 0 14px; }
+.font-pick .fp-prev { flex: 1 1 220px; min-width: 0; font-size: 22px; font-weight: 800; color: var(--g-700); line-height: 1.25; overflow-wrap: anywhere; }
+.font-pick .fp-prev small { display: block; font-family: var(--font); font-size: 12px; font-weight: 500; color: var(--muted, #6b7785); letter-spacing: 0; }

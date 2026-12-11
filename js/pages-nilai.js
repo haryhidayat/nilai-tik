@@ -850,6 +850,7 @@ function cetakKartuKursi(map, s, urut) {
     .k { font-size: 30pt; font-weight: 800; color: #1F8A4C; }
     .n { font-size: 30pt; font-weight: 800; letter-spacing: 4pt; font-family: 'Courier New', monospace; }
     .f { font-size: 8pt; color: #666; }
+    ${FontJudul.css}${FontJudul.css ? ".t span:first-child { font-family: 'FontJudul', Arial, sans-serif; font-size: 11pt; color: #1F8A4C; }" : ''}
   </style></head><body><div class="g">${urut.map(k => `<div class="c">
     <div class="t"><span>${esc(s.nama_sekolah || '')}</span><span>Lab Komputer</span></div>
     <div class="m"><span class="k">${esc(k)}</span><span class="n">${esc(map[k] || '')}</span></div>
@@ -858,5 +859,6 @@ function cetakKartuKursi(map, s, urut) {
   fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(fr);
   fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-  setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 1500); }, 200);
+  const siap = fr.contentDocument.fonts ? fr.contentDocument.fonts.ready : Promise.resolve();
+  Promise.race([siap, new Promise(r => setTimeout(r, 1500))]).then(() => setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 1500); }, 150));
 }

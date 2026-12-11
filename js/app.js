@@ -95,7 +95,8 @@ function showLogin() {
   $('#login').classList.remove('hidden');
   const s = (State.boot && State.boot.settings) || {};
   if (s.logo) $('#login-logo').innerHTML = `<img src="${s.logo}" alt="Logo sekolah">`;
-  if (s.nama_sekolah) $('#login-school').textContent = s.nama_sekolah;
+  if (s.nama_sekolah) { $('#login-school').textContent = s.nama_sekolah; $('#login-school').classList.add('is-school'); }
+  FontJudul.pasang(s);
   setTimeout(() => $('#lg-user').focus(), 50);
 }
 
@@ -177,6 +178,7 @@ function paintShell() {
   const s = D.settings();
   $('#brand-logo').innerHTML = s.logo ? `<img src="${s.logo}" alt="">` : icon('monitor', 26);
   $('#brand-name').textContent = s.nama_aplikasi || APP.NAMA;
+  FontJudul.pasang(s);
   $('#credit').textContent = s.kredit || APP.KREDIT;
   $('#nav').innerHTML = NAV.map(n => n.sep ? `<div class="nav-sep">${n.sep}</div>` :
     `<a href="#/${n.id}" class="nav-item" data-nav="${n.id}">${icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
@@ -475,6 +477,11 @@ PAGES.pengaturan = {
         </div>
         ${field('nama_aplikasi', 'Nama Aplikasi', s.nama_aplikasi || APP.NAMA)}
         ${field('nama_sekolah', 'Nama Sekolah', s.nama_sekolah)}
+        <div class="font-pick">
+          <div class="fp-prev f-judul" id="fp-prev">${esc(s.nama_sekolah || 'Nama Sekolah')}<small id="fp-info">${s.font_judul_ver ? 'Font judul: <b>' + esc(s.font_judul_nama || '') + '</b>' : 'Font judul: bawaan. Unggah file font (mis. Renfrew) untuk nama sekolah di kop rapor &amp; halaman siswa.'}</small></div>
+          <label class="btn btn-soft btn-sm">${icon('upload', 16)}<span>Unggah font</span><input type="file" accept=".ttf,.otf,.woff,.woff2" id="font-file" hidden></label>
+          ${s.font_judul_ver ? `<button class="btn-text danger" id="font-del">Hapus</button>` : ''}
+        </div>
         ${field('kota_ttd', 'Kota (tanda tangan)', s.kota_ttd)}
         ${field('nama_kepsek', 'Nama Kepala Sekolah', s.nama_kepsek)}
         ${field('nip_kepsek', 'NIP Kepala Sekolah (opsional)', s.nip_kepsek)}
@@ -530,6 +537,39 @@ PAGES.pengaturan = {
     pick('#logo-file', '#logo-prev', 'logo', 180);
     $('#foto-del') && ($('#foto-del').onclick = () => { pending.foto_guru = ''; $('#foto-prev').innerHTML = icon('user', 40); });
     $('#logo-del') && ($('#logo-del').onclick = () => { pending.logo = ''; $('#logo-prev').innerHTML = icon('school', 36); });
+
+    // Font judul: langsung diunggah (tidak menunggu tombol Simpan)
+    const setFont = (patch, f) => {
+      Object.assign(State.boot.settings, patch); Store.set('boot', State.boot);
+      FontJudul._ver = patch.font_judul_ver; FontJudul._mem = f; FontJudul.terapkan(f);
+      if (f) Store.set('fontJudul', f); else Store.del('fontJudul');
+      route();
+    };
+    $('#f-nama_sekolah').addEventListener('input', e => { const p = $('#fp-prev'); p.firstChild.textContent = e.target.value || 'Nama Sekolah'; });
+    $('#font-file').onchange = async e => {
+      const file = e.target.files[0]; if (!file) return;
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const mime = { ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' }[ext];
+      if (!mime) { toast('Pilih file font .ttf, .otf, .woff, atau .woff2', 'error'); return; }
+      if (file.size > 1.5 * 1024 * 1024) { toast('File font lebih dari 1,5 MB.', 'error'); return; }
+      const buf = await file.arrayBuffer();
+      try { await new FontFace('CekFont', buf).load(); } catch (err) { toast('File ini bukan font yang valid.', 'error'); return; }
+      let bin = ''; const u8 = new Uint8Array(buf);
+      for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      const base64 = btoa(bin);
+      const nama = file.name.replace(/\.[^.]+$/, '').replace(/[-_ ]?(Regular|Reg|Normal|Book)$/i, '').replace(/[-_]+/g, ' ').trim() || 'Font Judul';
+      $('#fp-info').textContent = 'Mengunggah font…';
+      try {
+        const r = await Api.call('uploadFont', { base64, nama_file: file.name, nama_font: nama, mime });
+        setFont(r.data, { nama: r.data.font_judul_nama, ver: r.data.font_judul_ver, mime, base64 });
+        toast('Font "' + nama + '" dipasang untuk nama sekolah', 'success');
+      } catch (err) { toast(err.message, 'error'); $('#fp-info').textContent = 'Gagal mengunggah font.'; }
+    };
+    $('#font-del') && ($('#font-del').onclick = async () => {
+      if (!await confirmBox('Hapus font', 'Hapus font judul? Nama sekolah kembali memakai font bawaan.', 'Hapus')) return;
+      try { await Api.call('uploadFont', { base64: '' }); setFont({ font_judul_id: '', font_judul_nama: '', font_judul_ver: '', font_judul_mime: '' }, null); toast('Font dihapus'); }
+      catch (err) { toast(err.message, 'error'); }
+    });
 
     $('#save-set').onclick = e => withBusy(e.currentTarget, async () => {
       const data = Object.assign({}, pending);

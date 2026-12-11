@@ -12,7 +12,7 @@
  */
 
 const APP_NAME = 'Nilai Labkomku';
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.3.0';
 const SCHEMA_VER = '2'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
 const TZ = 'Asia/Jakarta';
 const MAX_UPLOAD_MB = 10;
@@ -89,7 +89,8 @@ function route_(action, d, raw) {
     siswaInfo: () => apiSiswaInfo_(d),
     uploadTugas: () => apiUploadTugas_(d),
     walas: () => apiWalas_(d),
-    terimaNilai: () => apiTerimaNilai_(d)
+    terimaNilai: () => apiTerimaNilai_(d),
+    fontJudul: () => apiFontJudul_()
   };
   if (publik[action]) return publik[action]();
 
@@ -98,6 +99,7 @@ function route_(action, d, raw) {
     logout: () => apiLogout_(raw.token),
     gantiSandi: () => apiGantiSandi_(d),
     saveSettings: () => apiSaveSettings_(d),
+    uploadFont: () => apiUploadFont_(d),
     saveRows: () => apiSaveRows_(d),
     resetToken: () => apiResetToken_(d),
     getNilai: () => apiGetNilai_(d),
@@ -532,7 +534,7 @@ function apiSesiAktif_() {
 function readSettings_Cached_() {
   const boot = cacheGetBig_('boot');
   const s = boot ? boot.settings : readSettings_();
-  return { nama_aplikasi: s.nama_aplikasi, nama_sekolah: s.nama_sekolah, nama_guru: s.nama_guru, logo: s.logo, mata_pelajaran: s.mata_pelajaran, kredit: s.kredit };
+  return { nama_aplikasi: s.nama_aplikasi, nama_sekolah: s.nama_sekolah, nama_guru: s.nama_guru, logo: s.logo, mata_pelajaran: s.mata_pelajaran, kredit: s.kredit, font_judul_nama: s.font_judul_nama, font_judul_ver: s.font_judul_ver };
 }
 
 function apiDenahSesi_(d) {
@@ -925,7 +927,7 @@ function apiWalas_(d) {
   const s = readSettings_();
   return ok_({
     kelas: { id_kelas: kelas.id_kelas, nama_kelas: kelas.nama_kelas, level: kelas.level, rombel: kelas.rombel, nama_walas: kelas.nama_walas },
-    settings: { nama_sekolah: s.nama_sekolah, logo: s.logo, nama_guru: s.nama_guru, nip_guru: s.nip_guru, nama_kepsek: s.nama_kepsek, nip_kepsek: s.nip_kepsek, kota_ttd: s.kota_ttd, mata_pelajaran: s.mata_pelajaran, kredit: s.kredit, nama_aplikasi: s.nama_aplikasi },
+    settings: { nama_sekolah: s.nama_sekolah, logo: s.logo, nama_guru: s.nama_guru, nip_guru: s.nip_guru, nama_kepsek: s.nama_kepsek, nip_kepsek: s.nip_kepsek, kota_ttd: s.kota_ttd, mata_pelajaran: s.mata_pelajaran, kredit: s.kredit, nama_aplikasi: s.nama_aplikasi, font_judul_nama: s.font_judul_nama, font_judul_ver: s.font_judul_ver },
     kiriman: list
   });
 }
@@ -1194,6 +1196,41 @@ function cacheRemoveBig_(key) {
 function cacheRemovePrefix_(prefix) {
   // CacheService tidak bisa list key; sesiInfo dibersihkan per sesi
   readTable_('Sesi').forEach(s => CacheService.getScriptCache().remove('sesiInfo_' + s.id_sesi));
+}
+
+// ============================================================
+//  FONT JUDUL (mis. Renfrew untuk nama sekolah)
+// ============================================================
+
+/** d: {base64, nama_file, nama_font, mime} — base64 kosong = hapus font. */
+function apiUploadFont_(d) {
+  const s = readSettings_();
+  if (s.font_judul_id) { try { DriveApp.getFileById(s.font_judul_id).setTrashed(true); } catch (e) {} }
+  if (!d.base64) {
+    apiSaveSettings_({ font_judul_id: '', font_judul_nama: '', font_judul_ver: '', font_judul_mime: '' });
+    return ok_({}, 'Font dihapus. Judul kembali memakai font bawaan.');
+  }
+  const bytes = Utilities.base64Decode(d.base64);
+  if (bytes.length > 1.5 * 1024 * 1024) return { success: false, message: 'File font lebih dari 1,5 MB.' };
+  const folder = subFolder_(CONFIG.ROOT_FOLDER_ID, ['Font']);
+  const file = folder.createFile(Utilities.newBlob(bytes, d.mime || 'application/octet-stream', d.nama_file || 'font'));
+  const ver = String(Date.now());
+  apiSaveSettings_({ font_judul_id: file.getId(), font_judul_nama: String(d.nama_font || 'Font Judul').slice(0, 60), font_judul_ver: ver, font_judul_mime: d.mime || '' });
+  return ok_({ font_judul_nama: String(d.nama_font || 'Font Judul').slice(0, 60), font_judul_ver: ver }, 'Font tersimpan.');
+}
+
+/** Publik: isi font (base64) untuk dipasang di semua halaman. Disimpan di cache 6 jam. */
+function apiFontJudul_() {
+  const s = settingsFull_();
+  if (!s.font_judul_id) return ok_(null);
+  const key = 'font_' + s.font_judul_ver;
+  let data = cacheGetBig_(key);
+  if (!data) {
+    const blob = DriveApp.getFileById(s.font_judul_id).getBlob();
+    data = { nama: s.font_judul_nama, ver: s.font_judul_ver, mime: s.font_judul_mime || blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
+    cachePutBig_(key, data, 21600);
+  }
+  return ok_(data);
 }
 
 function subFolder_(parentId, names) {

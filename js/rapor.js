@@ -172,7 +172,7 @@ function raporAOA(hasil, info) {
   const center = { horizontal: 'center', vertical: 'center', wrapText: true };
   const style = (r, c) => {
     if (r === 0) return { font: F({ bold: true }), alignment: center };
-    if (r === 1) return { font: { name: 'Renfrew', sz: 26, bold: true, color: { rgb: '000000' } }, alignment: center };
+    if (r === 1) return { font: { name: (typeof FontJudul !== 'undefined' && FontJudul.nama) || 'Renfrew', sz: 26, bold: true, color: { rgb: '000000' } }, alignment: center };
     if (r === 2) return { font: F({ bold: true }), alignment: center };
     if (r >= h1 && r < h1 + 2) return { font: F({ bold: true }), fill: { patternType: 'solid', fgColor: { rgb: '00B050' } }, alignment: center, border };
     if (r >= h1 + 2 && r < dataEnd) return { font: F(), border, alignment: c === 3 ? { vertical: 'center' } : (c === 1 || c === 2) ? { horizontal: 'left', vertical: 'center' } : { horizontal: 'center', vertical: 'center' } };

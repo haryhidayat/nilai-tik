@@ -17,6 +17,7 @@ function render() {
   const d = W.data, s = d.settings, k = d.kelas;
   if (s.logo) $('#w-logo').innerHTML = `<img src="${s.logo}" alt="Logo sekolah">`;
   $('#w-school').textContent = s.nama_sekolah || '';
+  FontJudul.pasang(s);
   $('#w-kelas').textContent = 'Kelas ' + k.nama_kelas;
   $('#w-walas').textContent = 'Wali Kelas: ' + (k.nama_walas || '—');
   $('#credit').textContent = s.kredit || APP.KREDIT;
