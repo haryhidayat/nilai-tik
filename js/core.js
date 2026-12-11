@@ -142,19 +142,42 @@ function loadScript(src) {
 }
 
 /**
- * Unduh .xlsx — sheets: [{name, aoa:[[...]], merges:[{s:{r,c},e:{r,c}}], cols:[{wch}]}]
+ * Unduh .xlsx — sheets: [{name, aoa:[[...]], merges:[{s:{r,c},e:{r,c}}], cols:[{wch}],
+ *   rows:[{hpt}], textCols:[c], style:(r,c,v)=>styleObj|null}]
+ * Pakai xlsx-js-style (SheetJS + dukungan font, warna, border).
  */
 async function exportXlsx(filename, sheets) {
   toast('Menyiapkan file Excel…', 'info', 1200);
-  await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js');
   const wb = XLSX.utils.book_new();
   sheets.forEach(sh => {
-    // Angka jadi number (kecuali kolom teks seperti NIS/NISN agar 0 di depan tidak hilang)
-    const ws = XLSX.utils.aoa_to_sheet(sh.aoa.map(r => r.map((v, c) =>
-      (sh.textCols || []).includes(c) ? String(v ?? '') :
-        (/^-?\d+([.,]\d+)?$/.test(String(v ?? '').trim()) ? num(v) : (v ?? '')))));
+    // Angka jadi number (kecuali kolom teks seperti NIS/NISN agar 0 di depan tidak hilang).
+    // Sel kosong dibiarkan null agar teks panjang di sebelahnya bisa "meluber" seperti di Excel.
+    const aoa = sh.aoa.map(r => r.map((v, c) => {
+      if (v === '' || v == null) return null;
+      if ((sh.textCols || []).includes(c)) return String(v);
+      return /^-?\d+([.,]\d+)?$/.test(String(v).trim()) ? num(v) : v;
+    }));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
     if (sh.merges) ws['!merges'] = sh.merges;
     if (sh.cols) ws['!cols'] = sh.cols;
+    if (sh.rows) ws['!rows'] = sh.rows;
+    if (sh.margins) ws['!margins'] = sh.margins;
+    if (sh.style) {
+      const width = Math.max(...sh.aoa.map(r => r.length));
+      sh.aoa.forEach((row, r) => {
+        for (let c = 0; c < width; c++) {
+          const st = sh.style(r, c, row[c]);
+          if (!st) continue;
+          const a = XLSX.utils.encode_cell({ r, c });
+          if (!ws[a]) {
+            if (!st.border && !st.fill) continue; // sel kosong tanpa border dibiarkan, agar teks tetap meluber
+            ws[a] = { t: 's', v: '' };
+          }
+          ws[a].s = st;
+        }
+      });
+    }
     XLSX.utils.book_append_sheet(wb, ws, String(sh.name || 'Sheet1').replace(/[\\/?*[\]:]/g, ' ').slice(0, 31));
   });
   XLSX.writeFile(wb, filename.endsWith('.xlsx') ? filename : filename + '.xlsx');

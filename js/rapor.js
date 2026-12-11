@@ -159,6 +159,28 @@ function raporAOA(hasil, info) {
   aoa.push(blank(), blank(), blank());
   ttd(info.kepsek || '', info.guru || '');
   if (info.nipKepsek || info.nipGuru) ttd(info.nipKepsek ? 'NIP. ' + info.nipKepsek : '', info.nipGuru ? 'NIP. ' + info.nipGuru : '');
-  const cols = [{ wch: 5 }, { wch: 10 }, { wch: 13 }, { wch: 32 }, ...hasil.kolom.map(() => ({ wch: 9 })), ...(hasil.adaNR ? [{ wch: 7 }] : [])];
-  return { aoa, merges, cols, textCols: [1, 2] };
+  const cols = [{ wch: 5 }, { wch: 11 }, { wch: 12 }, { wch: 30 }, ...hasil.kolom.map(() => ({ wch: 10 })), ...(hasil.adaNR ? [{ wch: 8 }] : [])];
+
+  // ===== Gaya Excel: kop, header hijau, border tabel =====
+  const nData = hasil.rows.length;
+  const dataEnd = h1 + 2 + nData;          // baris pertama setelah data siswa
+  const sumEnd = dataEnd + 4;              // baris pertama setelah Jumlah..Terendah
+  const ttdName = aoa.length - ((info.nipKepsek || info.nipGuru) ? 2 : 1);
+  const F = (o = {}) => ({ name: 'Calibri', sz: 12, color: { rgb: '000000' }, ...o });
+  const thin = { style: 'thin', color: { rgb: '000000' } };
+  const border = { top: thin, bottom: thin, left: thin, right: thin };
+  const center = { horizontal: 'center', vertical: 'center', wrapText: true };
+  const style = (r, c) => {
+    if (r === 0) return { font: F({ bold: true }), alignment: center };
+    if (r === 1) return { font: { name: 'Renfrew', sz: 26, bold: true, color: { rgb: '000000' } }, alignment: center };
+    if (r === 2) return { font: F({ bold: true }), alignment: center };
+    if (r >= h1 && r < h1 + 2) return { font: F({ bold: true }), fill: { patternType: 'solid', fgColor: { rgb: '00B050' } }, alignment: center, border };
+    if (r >= h1 + 2 && r < dataEnd) return { font: F(), border, alignment: c === 3 ? { vertical: 'center' } : (c === 1 || c === 2) ? { horizontal: 'left', vertical: 'center' } : { horizontal: 'center', vertical: 'center' } };
+    if (r >= dataEnd && r < sumEnd) return { font: F({ bold: c < 4 }), border, alignment: c < 4 ? { vertical: 'center' } : { horizontal: 'center', vertical: 'center' } };
+    if (r === ttdName) return { font: F({ bold: true, underline: true }) };
+    return { font: F() };
+  };
+  const rows = aoa.map((_, r) => ({ hpt: r === 1 ? 36 : r === h1 ? 33 : r === h1 + 1 ? 20 : 17 }));
+  const margins = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 };
+  return { aoa, merges, cols, rows, margins, style, textCols: [1, 2] };
 }
