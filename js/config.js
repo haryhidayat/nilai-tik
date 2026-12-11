@@ -5,7 +5,7 @@
  *  Ganti GAS_URL dengan URL Web App dari Apps Script
  *  (Deploy → New deployment → Web app → salin URL yang berakhiran /exec)
  */
-const GAS_URL = 'https://script.google.com/macros/s/GANTI_DENGAN_ID_DEPLOYMENT_ANDA/exec';
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyjcT-vtNNlIWNaAEBGElsO45MVlYzdJ7RiH4wby2vVZ1HMB--LdgDxeJkSa2nwNtY/exec';
 
 const APP = {
   NAMA: 'Nilai Labkomku',
