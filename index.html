@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nilai Labkomku — Guru</title>
+  <meta name="description" content="Nilai Labkomku: penilaian, sesi lab, absensi, dan jurnal mengajar TIK.">
+  <meta name="theme-color" content="#2E9E5B">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232E9E5B'/%3E%3Cpath d='M6 8h12v7H6z M10 18h4' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/config.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/grid.js" defer></script>
+  <script src="js/denah.js" defer></script>
+  <script src="js/rapor.js" defer></script>
+  <script src="js/app.js" defer></script>
+  <script src="js/pages-data.js" defer></script>
+  <script src="js/pages-nilai.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#content">Lewati ke konten</a>
+
+  <!-- Loader awal (hanya saat belum ada cache) -->
+  <div id="boot-loader" class="boot-loader hidden" role="status" aria-live="polite"><div class="spinner"></div><p>Menyiapkan data…</p></div>
+
+  <!-- ===== LOGIN ===== -->
+  <main id="login" class="login hidden">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-logo" id="login-logo"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></div>
+        <div><h1>Nilai Labkomku</h1><p id="login-school">Penilaian & Sesi Lab Komputer</p></div>
+      </div>
+      <div id="cfg-warning" class="cfg-warning hidden"><b>GAS_URL belum diisi.</b> Buka <code>js/config.js</code> lalu tempel URL Web App Apps Script Anda.</div>
+      <form id="login-form" novalidate>
+        <label class="field"><span>Username</span><input class="input" id="lg-user" autocomplete="username" value="guru" required></label>
+        <label class="field"><span>Sandi</span><input class="input" id="lg-pass" type="password" autocomplete="current-password" required></label>
+        <p id="login-error" class="form-error" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit"><span>Masuk</span></button>
+      </form>
+      <p class="login-foot">Siswa? Buka <a href="siswa.html">halaman siswa</a>.</p>
+    </div>
+    <div class="login-art" aria-hidden="true">
+      <div class="login-art-inner">
+        <h2>Semua nilai, satu tempat.</h2>
+        <p>Data siswa, peta duduk, sesi lab, absensi, jurnal, dan nilai rapor — bisa disalin & ditempel seperti Excel.</p>
+        <div class="mini-denah"><span></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span></span><span class="on"></span><span></span><span class="on"></span><span></span><span></span></div>
+      </div>
+    </div>
+    <footer class="credit-line">&copy; <span id="year"></span> · Dirancang oleh @haryhidayat</footer>
+  </main>
+
+  <!-- ===== APLIKASI ===== -->
+  <div id="app" class="app hidden">
+    <nav class="sidebar" aria-label="Menu utama">
+      <div class="brand"><div class="brand-logo" id="brand-logo"></div><span id="brand-name">Nilai Labkomku</span></div>
+      <div class="nav" id="nav"></div>
+      <div class="sidebar-foot">
+        <button class="nav-item" id="btn-logout"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg><span>Keluar</span></button>
+        <p class="credit" id="credit">Dirancang oleh @haryhidayat</p>
+      </div>
+    </nav>
+    <div id="nav-scrim" class="nav-scrim"></div>
+
+    <div class="main">
+      <header class="topbar">
+        <button class="btn-icon menu-btn" id="btn-menu" aria-label="Buka menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button>
+        <div class="titles"><h1 id="page-title">Dashboard</h1><p id="page-sub"></p></div>
+        <span class="grow"></span>
+        <label class="periode hidden" id="periode-wrap"><span>Periode</span><select class="input" id="periode-select" aria-label="Periode penilaian"></select></label>
+        <span class="today" id="today"></span>
+      </header>
+      <main id="content" class="content" tabindex="-1"></main>
+    </div>
+
+    <aside class="aside" id="aside" aria-label="Ringkasan"></aside>
+  </div>
+
+  <div id="toasts" role="status" aria-live="polite"></div>
+</body>
+</html>
