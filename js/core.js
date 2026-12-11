@@ -365,3 +365,26 @@ const FontJudul = {
     document.documentElement.classList.add('ada-font-judul');
   }
 };
+
+/* ---------- Cari & urutkan siswa (Absensi, Bank Nilai) ---------- */
+const URUT_SISWA = [{ k: 'absen', label: 'No absen' }, { k: 'duduk', label: 'Tempat duduk' }, { k: 'nama', label: 'Nama' }];
+/** A1 → 6501, B3 → 6603 …; tanpa kursi di paling bawah. */
+function kunciKursi(k) { const m = /^([A-Z])(\d+)$/i.exec(String(k || '').trim()); return m ? m[1].toUpperCase().charCodeAt(0) * 100 + Number(m[2]) : 1e9; }
+function urutSiswa(list, mode) {
+  const a = list.slice();
+  const absen = s => Number(s.no_absen) || 999;
+  if (mode === 'duduk') a.sort((x, y) => kunciKursi(x.no_duduk) - kunciKursi(y.no_duduk) || absen(x) - absen(y));
+  else if (mode === 'nama') a.sort((x, y) => String(x.nama).localeCompare(String(y.nama), 'id'));
+  else a.sort((x, y) => absen(x) - absen(y) || String(x.nama).localeCompare(String(y.nama), 'id'));
+  return a;
+}
+function cocokSiswa(s, q) {
+  q = String(q || '').trim().toLowerCase(); if (!q) return true;
+  return String(s.nama || '').toLowerCase().includes(q) || [s.nis, s.nisn].some(v => v && String(v).includes(q)) || String(s.no_duduk || '').toLowerCase() === q;
+}
+function cariUrutHtml(id, mode, q = '') {
+  return `<div class="cari-urut">
+    <label class="field-inline search"><span class="sr-only">Cari siswa</span>${icon('search', 16)}<input class="input" id="${id}-cari" placeholder="Cari nama / NIS / kursi (mis. B3)" autocomplete="off" value="${esc(q)}"></label>
+    <div class="seg seg-sm" id="${id}-urut" role="group" aria-label="Urutkan">${URUT_SISWA.map(u => `<button type="button" class="seg-btn ${u.k === mode ? 'active' : ''}" data-urut="${u.k}">${u.label}</button>`).join('')}</div>
+    <span class="cari-info muted small" id="${id}-info"></span></div>`;
+}

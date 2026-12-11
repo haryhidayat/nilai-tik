@@ -346,20 +346,22 @@ PAGES.nilai = {
       </div>
       <div class="lihat-bar" id="nl-lihat"></div>
       <div class="hint">${icon('info', 16)}<span>Periode: <b>${esc(per.label || '-')}</b>. Klik ikon ${icon('edit', 14)} di judul kolom untuk mengubah/menghapus kolom.</span></div>
+      ${cariUrutHtml('nl', Store.get('urutSiswa') || 'absen')}
       <div class="kosong-bar hidden" id="nl-kosong"></div>
       <div id="nl-grid">${skeleton(4)}</div>${gridHint()}</div>`;
 
     const kelas = () => D.kelasById(kelasId) || {};
     const pens = () => D.penilaian(per.id_periode, kelas());
     saklarNilaiSiswa($('#nl-lihat'), () => grid && grid.setColumns(cols()));
-    const rowsData = () => D.anggota(kelasId, per).map((s, i) => {
-      const r = { id_siswa: s.id_siswa, no: i + 1, nama: s.nama };
+    let urut = Store.get('urutSiswa') || 'absen', cari = '';
+    const rowsData = () => urutSiswa(D.anggota(kelasId, per).map((s, i) => {
+      const r = { id_siswa: s.id_siswa, no: i + 1, nama: s.nama, no_absen: s.no_absen || String(i + 1), no_duduk: s.no_duduk || '', nis: s.nis, nisn: s.nisn };
       pens().forEach(p => { r[p.id_penilaian] = nilaiMap[p.id_penilaian + '|' + s.id_siswa] ?? ''; });
       return r;
-    });
+    }), urut);
     const cols = () => [
       { key: 'no', title: 'No', width: 44, align: 'center', readOnly: true },
-      { key: 'nama', title: 'Nama Siswa', width: 220, readOnly: true },
+      { key: 'nama', title: 'Nama Siswa', width: 220, readOnly: true, html: (v, r) => esc(v) + (r.no_duduk ? `<span class="nm-kursi">${esc(r.no_duduk)}</span>` : '') },
       ...pens().map(p => {
         const tp = D.tpById(p.id_tp);
         const max = num(p.nilai_maks) || 100;
@@ -410,6 +412,7 @@ PAGES.nilai = {
       if (!grid) {
         grid = new Grid($('#nl-grid'), {
           columns: cols(), data: rowsData(), freeze: 2, allowInsert: false, rowNumbers: false, height: '62vh', footer,
+          rowClass: r => !cari.trim() ? '' : (cocokSiswa(r, cari) ? 'row-hit' : 'row-dim'),
           emptyText: 'Belum ada siswa di kelas ini.',
           onChange: () => { updateSaveBtn($('#nl-save'), countChanges()); paintKosong(); }
         });
@@ -424,6 +427,44 @@ PAGES.nilai = {
       nilaiMap = map;
       if (!grid) build(); else reload();
     }).catch(err => { $('#nl-grid').innerHTML = errorBox(err.message); });
+
+    // Cari live & urutkan
+    const hits = () => grid ? grid.getData().map((r, i) => cocokSiswa(r, cari) ? i : -1).filter(i => i >= 0) : [];
+    const kolomNilai = r => {
+      const f = grid.focus; if (f && f.c >= 2) return f.c;
+      const row = grid.getData()[r]; const ci = grid.cols.findIndex(c => c.cellClass && (row[c.key] === '' || row[c.key] == null));
+      return ci >= 0 ? ci : 2;
+    };
+    const keHasil = (lanjut) => {
+      const h = hits(); if (!cari.trim() || !h.length) return;
+      const f = grid.focus;
+      const r = lanjut && f ? (h.find(i => i > f.r) ?? h[0]) : h[0];
+      grid.select(r, kolomNilai(r));
+      // taruh baris hasil di tengah tabel (tidak tertutup judul/kaki tabel yang menempel)
+      const td = grid._td(r, grid.focus.c), w = grid.wrap;
+      if (td && w) w.scrollTop = Math.max(0, td.offsetTop - w.clientHeight / 2);
+      return r;
+    };
+    const cariInp = $('#nl-cari');
+    const tampilCari = () => {
+      if (!grid) return;
+      grid.renderBody();
+      const h = hits();
+      $('#nl-info').textContent = cari.trim() ? (h.length ? `${h.length} siswa cocok · Enter = isi nilainya` : 'Tidak ada yang cocok') : '';
+    };
+    cariInp.oninput = () => { cari = cariInp.value; tampilCari(); keHasil(false); };
+    cariInp.onkeydown = e => {
+      if (e.key === 'Escape') { cari = ''; cariInp.value = ''; tampilCari(); }
+      if (e.key === 'Enter') { e.preventDefault(); if (cari.trim() && hits().length) { if (!grid.focus) keHasil(false); grid.sink && grid.sink.focus({ preventScroll: true }); } }
+    };
+    $$('#nl-urut [data-urut]', el).forEach(b => b.onclick = () => {
+      urut = b.dataset.urut; Store.set('urutSiswa', urut);
+      $$('#nl-urut .seg-btn', el).forEach(x => x.classList.toggle('active', x === b));
+      if (!grid) return;
+      const sorted = urutSiswa(grid.getData(), urut);
+      grid.data.splice(0, grid.data.length, ...sorted);
+      grid.anchor = grid.focus = null; grid.renderBody(); paintKosong();
+    });
 
     const sel = $('#nl-kelas');
     sel && (sel.onchange = async () => {

@@ -417,6 +417,7 @@ PAGES.absensi = {
     let cur = {};              // id_siswa → {status, keterangan}
     let base = '';             // snapshot untuk deteksi perubahan
     let idSesi = pre ? pre.id_sesi : '';
+    let urut = Store.get('urutSiswa') || 'absen', cari = '';
 
     el.innerHTML = `
       <div class="toolbar card-flat">
@@ -440,7 +441,7 @@ PAGES.absensi = {
     const dirty = () => JSON.stringify(cur) !== base;
 
     const drawIsi = () => {
-      const ss = siswa();
+      const ss = urutSiswa(siswa(), urut);
       const cnt = { H: 0, S: 0, I: 0, A: 0, '': 0 };
       ss.forEach(s => { cnt[(cur[s.id_siswa] || {}).status || '']++; });
       $('#ab-body').innerHTML = `
@@ -453,10 +454,11 @@ PAGES.absensi = {
             ${saveBtn('ab-save', 'Simpan Absensi')}
           </div>
           <p class="muted small">${fmtTgl(tanggal, true)} · ${ss.length} siswa</p>
+          ${cariUrutHtml('ab', urut, cari)}
           <div class="absen-list">${ss.map((s, i) => {
             const c = cur[s.id_siswa] || {};
             return `<div class="absen-row" data-id="${s.id_siswa}">
-              <span class="ab-no">${i + 1}</span>
+              <span class="ab-no ${urut === 'duduk' ? 'kursi' : ''}">${esc(urut === 'duduk' ? (s.no_duduk || '–') : (s.no_absen || i + 1))}</span>
               <span class="ab-name"><b>${esc(s.nama)}</b><small>${esc(s.no_duduk || '–')} · ${esc(s.jk || '')}</small></span>
               <div class="st-group" role="radiogroup" aria-label="Status ${esc(s.nama)}">
                 ${STATUS.map(st => `<label class="st-opt ${st.cls}"><input type="radio" name="st-${s.id_siswa}" value="${st.k}" ${c.status === st.k ? 'checked' : ''}><span title="${st.label}">${st.k}</span></label>`).join('')}
@@ -466,6 +468,21 @@ PAGES.absensi = {
           }).join('') || '<p class="muted">Belum ada siswa di kelas ini.</p>'}</div>
         </div>`;
       updateSaveBtn($('#ab-save'), dirty() ? 1 : 0);
+      // Cari live: sembunyikan baris yang tidak cocok (tanpa menggambar ulang, fokus tetap di kotak cari)
+      const byId = {}; ss.forEach(s => { byId[s.id_siswa] = s; });
+      const saring = () => {
+        let n = 0;
+        $$('.absen-row', el).forEach(r => { const ok = cocokSiswa(byId[r.dataset.id], cari); r.classList.toggle('cari-sembunyi', !ok); r.classList.toggle('cari-kena', ok && !!cari.trim()); if (ok) n++; });
+        $('#ab-info').textContent = cari.trim() ? `${n} dari ${ss.length} siswa` : '';
+      };
+      const inp = $('#ab-cari');
+      inp.oninput = () => { cari = inp.value; saring(); };
+      inp.onkeydown = e => {
+        if (e.key === 'Escape') { cari = ''; inp.value = ''; saring(); }
+        if (e.key === 'Enter') { e.preventDefault(); const r = $('.absen-row:not(.cari-sembunyi) input[type=radio]', el); r && r.focus(); }
+      };
+      $$('#ab-urut [data-urut]', el).forEach(b => b.onclick = () => { urut = b.dataset.urut; Store.set('urutSiswa', urut); drawIsi(); });
+      saring();
       $('#ab-all').onclick = () => { ss.forEach(s => { cur[s.id_siswa] = { status: 'H', keterangan: (cur[s.id_siswa] || {}).keterangan || '' }; }); drawIsi(); };
       $('#ab-clear').onclick = () => { cur = {}; drawIsi(); };
       $('.absen-list').addEventListener('change', e => {

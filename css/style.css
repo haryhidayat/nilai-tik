@@ -705,3 +705,16 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .kosong-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 12px; border-radius: 12px; background: var(--amber-50); color: #8A5A00; font-size: 13.5px; }
 .kosong-bar > span { flex: 1 1 260px; }
 .kosong-bar svg { flex: none; }
+
+/* ---------- Cari & urutkan siswa ---------- */
+.cari-urut { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.cari-urut .search { flex: 0 1 300px; }
+.cari-urut .search .input { width: 100%; }
+.seg.seg-sm .seg-btn { padding: 6px 12px; font-size: 13px; }
+.absen-row.cari-sembunyi { display: none; }
+.absen-row.cari-kena { background: var(--g-50, #F1FAF4); border-radius: 10px; }
+.ab-no.kursi { font-weight: 800; color: var(--g-700); }
+.grid tr.row-dim td { opacity: .32; }
+.grid tr.row-hit td.cell:not(.num) { font-weight: 700; }
+.nm-kursi { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 6px; background: var(--line-2); color: var(--muted); font-size: 11.5px; font-weight: 700; }
+.grid-wrap { scroll-padding-bottom: 80px; }
