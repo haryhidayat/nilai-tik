@@ -169,7 +169,11 @@ function startApp() {
     _started = true;
     window.addEventListener('hashchange', route);
     $('#btn-logout').onclick = () => logout();
-    $('#btn-menu').onclick = () => document.body.classList.toggle('nav-open');
+    // HP: menu geser keluar · Laptop: menu dilipat jadi ikon saja (diingat)
+    const lebar = () => window.matchMedia('(min-width: 901px)').matches;
+    const setMini = on => { document.body.classList.toggle('nav-mini', on); Store.set('navMini', on); $('#btn-menu').setAttribute('aria-label', on ? 'Tampilkan menu' : 'Sembunyikan menu'); $('#btn-menu').title = on ? 'Tampilkan menu' : 'Sembunyikan menu (jadi ikon saja)'; };
+    if (Store.get('navMini')) setMini(true);
+    $('#btn-menu').onclick = () => lebar() ? setMini(!document.body.classList.contains('nav-mini')) : document.body.classList.toggle('nav-open');
     $('#nav-scrim').onclick = () => document.body.classList.remove('nav-open');
     $('#periode-select').onchange = e => { State.periodeId = e.target.value; Store.set('periodeId', State.periodeId); route(); };
     window.addEventListener('beforeunload', e => { if (State.page && State.page.isDirty && State.page.isDirty()) { e.preventDefault(); e.returnValue = ''; } });
@@ -184,7 +188,7 @@ function paintShell() {
   FontJudul.pasang(s);
   $('#credit').textContent = s.kredit || APP.KREDIT;
   $('#nav').innerHTML = NAV.map(n => n.sep ? `<div class="nav-sep">${n.sep}</div>` :
-    `<a href="#/${n.id}" class="nav-item" data-nav="${n.id}">${icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
+    `<a href="#/${n.id}" class="nav-item" data-nav="${n.id}" title="${esc(n.label)}">${icon(n.icon, 20)}<span>${n.label}</span></a>`).join('');
   const sel = $('#periode-select');
   const cur = D.periodeAktif().id_periode;
   sel.innerHTML = D.periode().map(p => `<option value="${esc(p.id_periode)}" ${p.id_periode === cur ? 'selected' : ''}>${esc(p.label)}</option>`).join('');

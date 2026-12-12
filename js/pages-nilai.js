@@ -684,7 +684,7 @@ PAGES.rapor = {
       const pens = pensLevel();
       const kname = id => id ? ((D.kelasById(id) || {}).nama_kelas || '') : 'semua rombel';
       $('#rp-susun').innerHTML = `
-        <div class="card-head"><h3>${icon('layers', 18)} Susunan Kolom — Kelas ${esc(level)}</h3>${saveBtn('rp-save', 'Simpan Susunan')}</div>
+        <div class="card-head"><h3>${icon('layers', 18)} Susunan Kolom — Kelas ${esc(level)}</h3><div class="btn-row">${saveBtn('rp-save', 'Simpan Susunan')}<button class="btn-icon" id="rp-hide-susun" title="Sembunyikan susunan kolom (tabel jadi lebar)" aria-label="Sembunyikan susunan kolom">${icon('left', 18)}</button></div></div>
         <div class="toolbar wrap">
           <button class="btn btn-soft btn-sm" id="rp-auto">${icon('target', 16)}<span>Isi otomatis per TP</span></button>
           <button class="btn btn-ghost btn-sm" data-add="MATERI">${icon('plus', 16)}<span>Materi</span></button>
@@ -725,7 +725,7 @@ PAGES.rapor = {
       const st = id => kiriman.filter(x => x.id_periode === per.id_periode && x.id_kelas === id).sort((a, b) => num(b.versi) - num(a.versi))[0];
       const k = D.kelasById(tabK) || {};
       box.innerHTML = `
-        <div class="card-head"><h3>${icon('report', 18)} Pratinjau Daftar Nilai Rapor</h3>
+        <div class="card-head"><h3><button class="btn btn-soft btn-sm rp-show-susun" id="rp-show-susun" title="Tampilkan panel Susunan Kolom">${icon('layers', 16)}<span>Susunan Kolom</span></button>${icon('report', 18)} Pratinjau Daftar Nilai Rapor</h3>
           <div class="btn-row"><button class="btn btn-ghost btn-sm" id="rp-copy">${icon('copy', 16)}<span>Salin</span></button><button class="btn btn-ghost btn-sm" id="rp-xls">${icon('download', 16)}<span>Excel</span></button><button class="btn btn-primary btn-sm" id="rp-send">${icon('send', 16)}<span>Kirim ke Wali Kelas</span></button></div></div>
         <div class="tabs sm">${ks.map(x => { const s = st(x.id_kelas); return `<button class="tab ${x.id_kelas === tabK ? 'active' : ''}" data-tab="${x.id_kelas}">${esc(x.nama_kelas)} ${s ? (s.status === 'DITERIMA' ? `<span class="dot ok" title="Diterima"></span>` : `<span class="dot info" title="Terkirim"></span>`) : ''}</button>`; }).join('')}</div>
         <p class="muted small">Wali kelas: <b>${esc(k.nama_walas || '—')}</b> ${(() => { const s = st(tabK); return s ? `· Kiriman v${s.versi} ${s.status === 'DITERIMA' ? 'diterima ' + esc(String(s.waktu_terima).slice(0, 16)) : 'terkirim ' + esc(String(s.waktu_kirim).slice(0, 16))}` : '· belum dikirim'; })()}</p>
@@ -745,7 +745,7 @@ PAGES.rapor = {
         <p class="muted small rp-kor-hint">${icon('edit', 14)} Klik angka untuk <b>mengoreksi</b> nilai rapor siswa (hanya di rapor; Bank Nilai tidak berubah). Kosongkan sel (Delete) untuk kembali ke nilai hitungan. Sel <span class="kor-swatch"></span> = sudah dikoreksi.</p>`;
       if (!nilaiMap) return;
       let hasil = hitung(tabK);
-      if (!hasil.kolom.length) { $('#rp-grid').innerHTML = `<div class="empty-state">${icon('layers', 30)}<p>Susun kolom rapor dulu di panel kiri.</p></div>`; $$('.rp-tools, .rp-kor-hint', box).forEach(x => x.classList.add('hidden')); }
+      if (!hasil.kolom.length) { $('#rp-grid').innerHTML = `<div class="empty-state">${icon('layers', 30)}<p>Susun kolom rapor dulu di panel Susunan Kolom.</p></div>`; $$('.rp-tools, .rp-kor-hint', box).forEach(x => x.classList.add('hidden')); }
       else {
         if (!ubah) ubah = JSON.parse(JSON.stringify(koreksiKelas(per, tabK)));
         const asli = {}; // nilai sebelum koreksi, per siswa
@@ -894,6 +894,7 @@ PAGES.rapor = {
       if (t.dataset.down && +t.dataset.down < kolom.length - 1) { const i = +t.dataset.down; [kolom[i + 1], kolom[i]] = [kolom[i], kolom[i + 1]]; relabel(); redraw(); }
       if (t.dataset.nr) { rumus.metode = t.dataset.nr; redraw(); }
       if (t.id === 'rp-auto') autoTP();
+      if (t.id === 'rp-hide-susun') setSusun(false);
       if (t.id === 'rp-copyfrom') copyFrom();
       if (t.id === 'rp-save') withBusy(t, save);
     });
@@ -953,6 +954,12 @@ PAGES.rapor = {
       } catch (err) { toast(err.message, 'error'); }
     };
 
+    const setSusun = tampil => {
+      $('.rapor-layout', el).classList.toggle('susun-off', !tampil); Store.set('susunHidden', !tampil);
+      if (!tampil && dirty()) toast('Susunan kolom belum disimpan — buka lagi lewat ikon di samping judul Pratinjau.', 'warn', 4000);
+    };
+    if (Store.get('susunHidden')) $('.rapor-layout', el).classList.add('susun-off');
+    $('#rp-prev').addEventListener('click', e => { if (e.target.closest('#rp-show-susun')) setSusun(true); });
     $('#rp-prev').addEventListener('click', async e => { const t = e.target.closest('[data-tab]'); if (t && t.dataset.tab !== tabK) { if (!await bolehPindah()) return; tabK = t.dataset.tab; ubah = null; drawPrev(); } });
     $$('[data-lv]', el).forEach(b => b.onclick = async () => {
       if (dirty() && !await confirmBox('Perubahan belum disimpan', 'Ganti level dan buang perubahan susunan?', 'Buang', true)) return;
