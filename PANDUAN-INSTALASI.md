@@ -258,6 +258,18 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 4. Periksa tabel **Perbandingan Antar Kelas** dan **Cek Kelayakan** per siswa. **Tindak** berarti ada nilai kosong atau belum tuntas. **Periksa** berarti dikatrol banyak, nilai antar-kolom berbeda jauh (mungkin salah input), ASAS jauh dari nilai harian, nilai jauh di bawah rata-rata kelas, atau kehadiran rendah.
 5. Klik **Simpan Pengaturan**, lalu **Kirim ke Wali Kelas** (bisa dari halaman ini atau dari Nilai Rapor). Nilai di Bank Nilai tetap asli.
 
+### Kirim link nilai ke wali kelas lewat WhatsApp (nyaman dari HP)
+1. Sekali saja: buka **Pengaturan → Profil Guru**, klik **Unggah tanda tangan**. Pakai foto tanda tangan di kertas putih yang dipotong rapat; latar putihnya dihapus otomatis. Klik **Simpan**. Tanda tangan muncul di halaman wali kelas, di PDF, dan di Arsip Rapor.
+2. Kirim nilai seperti biasa (**Nilai Rapor → Kirim ke Wali Kelas**).
+3. Buka menu **Kirim WA Walas**. Setiap kelas tampil sebagai kartu.
+   - Ketik **No. WhatsApp wali kelas** (mis. 0812-3456-7890). Nomor tersimpan otomatis setelah selesai diketik, dan diingat untuk seterusnya. Bisa juga diisi dari tabel kelas di **Pengaturan**.
+   - Tekan tombol hijau **Kirim WhatsApp**. WhatsApp terbuka dengan pesan siap kirim, tinggal tekan kirim. Kalau nomornya belum diisi, WhatsApp meminta Anda memilih kontak.
+   - **Salin pesan** / **Salin link** untuk ditempel di grup atau aplikasi lain.
+4. Isi pesan bisa diubah di **Ubah isi pesan**. Kata `{walas}`, `{kelas}`, `{mapel}`, `{periode}`, `{link}`, `{guru}`, `{sekolah}` diganti otomatis.
+5. Di halaman wali kelas tersedia **Salin nilai (Materi 1 – ASAS)**, **Salin semua**, **Unduh Excel**, **Unduh PDF** (1 halaman A4, sudah bertanda tangan) dan **Cetak**.
+
+> Tanda tangan tidak ikut di file Excel, karena Excel untuk ditempel ke aplikasi rapor. Untuk berkas resmi bertanda tangan, pakai **Unduh PDF**.
+
 ### Siswa keluar / pindah sekolah (kapan saja)
 1. Buka **Data Siswa**, klik baris siswanya (untuk beberapa siswa: klik baris pertama lalu Shift+klik baris terakhir), lalu klik **Keluar / Pindah**.
 2. Pilih alasan, isi tanggal dan keterangan (mis. sekolah tujuan), lalu klik **Tandai keluar**.

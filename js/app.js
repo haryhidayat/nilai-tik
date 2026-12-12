@@ -155,6 +155,7 @@ const NAV = [
   { id: 'nilai', label: 'Bank Nilai', icon: 'table' },
   { id: 'rapor', label: 'Nilai Rapor', icon: 'report' },
   { id: 'normalisasi', label: 'Normalisasi & Cek', icon: 'chart' },
+  { id: 'kirimwa', label: 'Kirim WA Walas', icon: 'whatsapp' },
   { id: 'arsip', label: 'Arsip Rapor', icon: 'archive' },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'settings' }
 ];
@@ -490,6 +491,15 @@ PAGES.pengaturan = {
         ${field('nama_guru', 'Nama Guru TIK', s.nama_guru)}
         ${field('nip_guru', 'NIP (opsional)', s.nip_guru)}
         ${field('mata_pelajaran', 'Mata Pelajaran', s.mata_pelajaran)}
+        <label class="field-label">Tanda tangan (scan)</label>
+        <div class="ttd-pick">
+          <div class="ttd-prev" id="ttd-prev">${s.ttd_guru ? `<img src="${s.ttd_guru}" alt="Tanda tangan">` : 'Belum ada tanda tangan'}</div>
+          <div class="stack-sm">
+            <label class="btn btn-soft btn-sm">${icon('upload', 16)}<span>Unggah tanda tangan</span><input type="file" accept="image/*" id="ttd-file" hidden></label>
+            ${s.ttd_guru ? `<button class="btn-text danger" id="ttd-del">Hapus</button>` : ''}
+            <small class="muted">Foto tanda tangan di kertas putih. Latar putih otomatis dihapus; tampil di halaman wali kelas & PDF.</small>
+          </div>
+        </div>
       </section>
       <section class="card">
         <div class="card-head"><h3>${icon('school', 18)} Sekolah & Kop Rapor</h3></div>
@@ -559,6 +569,17 @@ PAGES.pengaturan = {
     pick('#foto-file', '#foto-prev', 'foto_guru', 220);
     pick('#logo-file', '#logo-prev', 'logo', 180);
     $('#foto-del') && ($('#foto-del').onclick = () => { pending.foto_guru = ''; $('#foto-prev').innerHTML = icon('user', 40); });
+    $('#ttd-file').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      try {
+        let url = await prosesTtd(f, 480);
+        if (url.length > 45000) url = await prosesTtd(f, 320);
+        if (url.length > 45000) { toast('Gambar terlalu besar, potong agar hanya tanda tangannya.', 'error'); return; }
+        pending.ttd_guru = url; $('#ttd-prev').innerHTML = `<img src="${url}" alt="Tanda tangan">`;
+        toast('Tanda tangan siap — klik Simpan', 'info');
+      } catch (err) { toast(err.message, 'error'); }
+    };
+    $('#ttd-del') && ($('#ttd-del').onclick = () => { pending.ttd_guru = ''; $('#ttd-prev').textContent = 'Belum ada tanda tangan'; });
     $('#logo-del') && ($('#logo-del').onclick = () => { pending.logo = ''; $('#logo-prev').innerHTML = icon('school', 36); });
 
     // Font judul: langsung diunggah (tidak menunggu tombol Simpan)
@@ -638,12 +659,13 @@ PAGES.pengaturan = {
         { key: 'rombel', title: 'Rombel', width: 120, upper: true, validate: v => !String(v ?? '').trim() ? 'Rombel wajib diisi' : null },
         { key: 'nama_kelas', title: 'Nama Kelas', width: 130, validate: (v, row, data) => v && data.some(x => x !== row && String(x.nama_kelas).trim().toLowerCase() === String(v).trim().toLowerCase()) ? 'Nama kelas sudah dipakai' : null },
         { key: 'nama_walas', title: 'Nama Wali Kelas', width: 230 },
+        { key: 'no_wa_walas', title: 'No. WA Walas', width: 140, parse: v => normWa(v), validate: v => v && !/^62\d{8,13}$/.test(String(v)) ? 'Nomor WA tidak valid (mis. 0812…)' : null },
         { key: 'token_walas', title: 'Link Wali Kelas', width: 230, readOnly: true, html: (v, r) => v ? `<span class="link-cell"><button class="btn-chip" data-copy="${esc(v)}">${icon('copy', 14)}Salin</button><button class="btn-chip" data-open="${esc(v)}">${icon('eye', 14)}Buka</button><button class="btn-chip warn" data-reset="${esc(r.id_kelas)}">${icon('refresh', 14)}Reset</button></span>` : '<small class="muted">Simpan untuk membuat link</small>', format: v => v ? walasLink(v) : '' }
       ],
       data: JSON.parse(JSON.stringify((D.b.kelas || []).slice().sort(sortKelas))), newRow: () => ({ id_kelas: uid('K'), aktif: 'TRUE' })
     });
     // kolom Aktif disisipkan sebelum kolom link
-    gK.setColumns(gK.o.columns.slice(0, 4).concat([{ key: 'aktif', title: 'Status', width: 95, align: 'center', options: [{ value: 'TRUE', label: 'Aktif' }, { value: 'FALSE', label: 'Nonaktif' }], format: v => String(v).toUpperCase() === 'FALSE' ? 'Nonaktif' : 'Aktif', parse: v => /^(false|nonaktif|tidak|0)$/i.test(String(v).trim()) ? 'FALSE' : 'TRUE' }], gK.o.columns.slice(4)));
+    gK.setColumns(gK.o.columns.slice(0, 5).concat([{ key: 'aktif', title: 'Status', width: 95, align: 'center', options: [{ value: 'TRUE', label: 'Aktif' }, { value: 'FALSE', label: 'Nonaktif' }], format: v => String(v).toUpperCase() === 'FALSE' ? 'Nonaktif' : 'Aktif', parse: v => /^(false|nonaktif|tidak|0)$/i.test(String(v).trim()) ? 'FALSE' : 'TRUE' }], gK.o.columns.slice(5)));
     $('#add-kelas').onclick = () => gK.addRows(1);
     $('#g-kelas').addEventListener('click', async e => {
       const c = e.target.closest('[data-copy]'), o = e.target.closest('[data-open]'), r = e.target.closest('[data-reset]');

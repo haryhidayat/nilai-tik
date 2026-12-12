@@ -49,6 +49,7 @@ function render() {
         <button class="btn btn-soft btn-sm" id="w-copy-all">${icon('copy', 16)}<span>Salin semua</span></button>
         <button class="btn btn-ghost btn-sm" id="w-copy-nilai" data-tip="Tanpa judul, tanpa NR — langsung tempel ke aplikasi rapor">${icon('copy', 16)}<span>Salin nilai (${esc(areaNilai(spec).label)})</span></button>
         <button class="btn btn-ghost btn-sm" id="w-xls">${icon('download', 16)}<span>Unduh Excel</span></button>
+        <button class="btn btn-ghost btn-sm" id="w-pdf">${icon('file', 16)}<span>Unduh PDF</span></button>
         <button class="btn btn-ghost btn-sm" id="w-print">${icon('printer', 16)}<span>Cetak</span></button>
       </div>
       <p class="hint">${icon('info', 16)}<span>Perlu sebagian saja? Blok sel di tabel (klik lalu seret), lalu <b>klik kanan → Salin</b> atau <kbd>Ctrl</kbd>+<kbd>C</kbd>.</span></p>
@@ -62,7 +63,7 @@ function render() {
       <div id="w-grid"></div>
       <div class="paper-ttd">
         <div><p>Mengetahui</p><p>Kepala Sekolah</p><div class="ttd-space"></div><p class="ttd-name">${esc(s.nama_kepsek || '…………………………')}</p>${s.nip_kepsek ? `<p>NIP. ${esc(s.nip_kepsek)}</p>` : ''}</div>
-        <div><p>${esc(info.kota || '')}, ${esc(info.tanggal)}</p><p>Guru Bidang Studi</p><div class="ttd-space"></div><p class="ttd-name">${esc(s.nama_guru || '')}</p>${s.nip_guru ? `<p>NIP. ${esc(s.nip_guru)}</p>` : ''}</div>
+        <div><p>${esc(info.kota || '')}, ${esc(info.tanggal)}</p><p>Guru Bidang Studi</p><div class="ttd-space">${ttdGuruImg(s)}</div><p class="ttd-name">${esc(s.nama_guru || '')}</p>${s.nip_guru ? `<p>NIP. ${esc(s.nip_guru)}</p>` : ''}</div>
       </div>
     </article>`;
 
@@ -84,6 +85,7 @@ function render() {
   };
   $('#w-xls').onclick = () => { const x = raporAOA(hasil, info); exportXlsx(`Daftar Nilai ${s.mata_pelajaran || 'TIK'} ${k.nama_kelas} ${kr.label || ''}`, [{ name: k.nama_kelas, ...x }]); };
   $('#w-print').onclick = () => window.print();
+  $('#w-pdf').onclick = () => unduhPdf($('.paper'), `Daftar Nilai ${s.mata_pelajaran || 'TIK'} ${k.nama_kelas} ${kr.label || ''}`.trim());
   const t = $('#w-terima');
   t && (t.onclick = () => withBusy(t, async () => {
     try {

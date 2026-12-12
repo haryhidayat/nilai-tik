@@ -236,7 +236,7 @@ PAGES.arsip = {
           <div id="ar-grid"></div>
           <div class="paper-ttd">
             <div><p>Mengetahui</p><p>Kepala Sekolah</p><div class="ttd-space"></div><p class="ttd-name">${esc(s.nama_kepsek || '…………………………')}</p>${s.nip_kepsek ? `<p>NIP. ${esc(s.nip_kepsek)}</p>` : ''}</div>
-            <div><p>${esc(info.kota || '')}, ${esc(info.tanggal)}</p><p>Guru Bidang Studi</p><div class="ttd-space"></div><p class="ttd-name">${esc(s.nama_guru || '')}</p>${s.nip_guru ? `<p>NIP. ${esc(s.nip_guru)}</p>` : ''}</div>
+            <div><p>${esc(info.kota || '')}, ${esc(info.tanggal)}</p><p>Guru Bidang Studi</p><div class="ttd-space">${ttdGuruImg(s)}</div><p class="ttd-name">${esc(s.nama_guru || '')}</p>${s.nip_guru ? `<p>NIP. ${esc(s.nip_guru)}</p>` : ''}</div>
           </div>
         </article>`;
       const g = new Grid($('#ar-grid'), { columns: spec.cols, groups: spec.groups, data: spec.data, footer: spec.footer, readOnly: true, rowNumbers: false });

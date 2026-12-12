@@ -29,3 +29,5 @@ Lihat **[PANDUAN-INSTALASI.md](PANDUAN-INSTALASI.md)**.
 
 ---
 Dirancang oleh @haryhidayat
+- **Kirim WA Walas** — halaman khusus HP: satu ketukan mengirim link Daftar Nilai + panduan singkat ke WhatsApp wali kelas; nomor WA tersimpan per kelas, isi pesan bisa diubah.
+- **Tanda tangan guru (scan)** tampil di halaman wali kelas, Arsip, dan **Unduh PDF** (1 halaman A4).

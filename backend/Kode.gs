@@ -12,8 +12,8 @@
  */
 
 const APP_NAME = 'Nilai Labkomku';
-const APP_VERSION = '1.4.0';
-const SCHEMA_VER = '3'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
+const APP_VERSION = '1.5.0';
+const SCHEMA_VER = '4'; // naikkan bila SHEETS berubah → header & sheet baru dibuat otomatis
 const TZ = 'Asia/Jakarta';
 const MAX_UPLOAD_MB = 10;
 
@@ -30,7 +30,7 @@ const SHEETS = {
   Users:        ['username', 'password', 'nama', 'peran', 'aktif'],
   TahunAjaran:  ['id_ta', 'label', 'aktif'],
   Periode:      ['id_periode', 'id_ta', 'semester', 'jenis', 'label', 'ada_nr', 'tgl_ttd', 'aktif'],
-  Kelas:        ['id_kelas', 'level', 'rombel', 'nama_kelas', 'nama_walas', 'token_walas', 'aktif'],
+  Kelas:        ['id_kelas', 'level', 'rombel', 'nama_kelas', 'nama_walas', 'token_walas', 'aktif', 'no_wa_walas'],
   Siswa:        ['id_siswa', 'id_kelas', 'no_absen', 'nis', 'nisn', 'nama', 'jk', 'no_duduk', 'aktif', 'status', 'tgl_keluar', 'alasan_keluar', 'ket_keluar'],
   RiwayatKelas: ['id_ta', 'id_siswa', 'id_kelas', 'no_absen', 'no_duduk', 'diperbarui'],
   TP:           ['id_tp', 'level', 'semester', 'kode', 'deskripsi', 'urutan', 'aktif'],
@@ -927,7 +927,7 @@ function apiWalas_(d) {
   const s = readSettings_();
   return ok_({
     kelas: { id_kelas: kelas.id_kelas, nama_kelas: kelas.nama_kelas, level: kelas.level, rombel: kelas.rombel, nama_walas: kelas.nama_walas },
-    settings: { nama_sekolah: s.nama_sekolah, logo: s.logo, nama_guru: s.nama_guru, nip_guru: s.nip_guru, nama_kepsek: s.nama_kepsek, nip_kepsek: s.nip_kepsek, kota_ttd: s.kota_ttd, mata_pelajaran: s.mata_pelajaran, kredit: s.kredit, nama_aplikasi: s.nama_aplikasi, font_judul_nama: s.font_judul_nama, font_judul_ver: s.font_judul_ver },
+    settings: { nama_sekolah: s.nama_sekolah, logo: s.logo, nama_guru: s.nama_guru, nip_guru: s.nip_guru, nama_kepsek: s.nama_kepsek, nip_kepsek: s.nip_kepsek, kota_ttd: s.kota_ttd, mata_pelajaran: s.mata_pelajaran, kredit: s.kredit, nama_aplikasi: s.nama_aplikasi, font_judul_nama: s.font_judul_nama, font_judul_ver: s.font_judul_ver, ttd_guru: s.ttd_guru },
     kiriman: list
   });
 }

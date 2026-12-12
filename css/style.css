@@ -772,3 +772,64 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .grid-menu svg { color: var(--muted); flex: none; }
 .gm-sep { height: 1px; background: var(--line-2); margin: 4px 6px; }
 @media print { .grid-menu { display: none !important; } }
+
+/* ---------- Tanda tangan & PDF ---------- */
+.ttd-space { position: relative; }
+.ttd-img { position: absolute; left: -6px; top: -14px; height: 92px; max-width: 230px; object-fit: contain; pointer-events: none; }
+.pdf-mode .paper { width: 1000px !important; max-width: none !important; box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 !important; }
+.pdf-mode .paper .grid-wrap { max-height: none !important; overflow: visible !important; }
+.pdf-mode .paper .grid th, .pdf-mode .paper .grid td { position: static !important; }
+.pdf-mode .paper .grid td.sel, .pdf-mode .paper .grid td.act { box-shadow: none !important; background: #fff !important; }
+.ttd-pick { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 2px 0 14px; }
+.ttd-prev { width: 220px; height: 96px; border: 1px dashed var(--line); border-radius: 12px; display: grid; place-items: center; background: repeating-conic-gradient(#F4F6F8 0 25%, #fff 0 50%) 0 0 / 14px 14px; color: var(--muted); font-size: 12.5px; text-align: center; padding: 6px; }
+.ttd-prev img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* ---------- Kirim WA Wali Kelas (mobile-first) ---------- */
+.wa-page { max-width: 1100px; display: flex; flex-direction: column; gap: 14px; }
+.wa-seg { display: flex; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.wa-seg::-webkit-scrollbar { display: none; }
+.wa-seg .seg-btn { flex: 0 0 auto; min-height: 40px; }
+.wa-sum { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.wa-sum span { display: inline-flex; align-items: center; gap: 6px; }
+.wa-list { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.wa-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; transition: border-color .2s var(--ease); }
+.wa-card.sent { border-color: var(--g-300); }
+.wa-head { display: flex; align-items: center; gap: 12px; }
+.wa-head .badge { margin-left: auto; align-self: flex-start; }
+.wa-who { min-width: 0; }
+.wa-who h4 { font-size: 16px; }
+.wa-who small { color: var(--muted); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wa-no { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.wa-no-row { position: relative; }
+.wa-no .input { width: 100%; min-height: 46px; font-size: 16px; letter-spacing: .02em; padding-right: 110px; }
+.wa-saved { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); }
+.wa-saved.ok { color: var(--g-700); } .wa-saved.err { color: var(--red); }
+.wa-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; border-radius: 14px; background: #1FA855; color: #fff; font-size: 16px; font-weight: 800; text-decoration: none; border: 0; box-shadow: 0 4px 14px rgba(31, 168, 85, .28); transition: transform .12s var(--ease), background .15s; }
+.wa-btn:hover { background: #18934A; color: #fff; }
+.wa-btn:active { transform: scale(.98); }
+.wa-btn:focus-visible { outline: 3px solid var(--g-300); outline-offset: 2px; }
+.wa-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.wa-actions .btn { justify-content: center; min-height: 42px; padding: 0 6px; }
+.wa-actions [aria-disabled="true"], .wa-actions [disabled] { opacity: .45; pointer-events: none; }
+.wa-log { display: inline-flex; align-items: center; gap: 5px; color: var(--g-700); font-size: 12px; font-weight: 600; }
+.wa-tpl { padding: 0; overflow: hidden; }
+.wa-tpl summary { display: flex; align-items: center; gap: 8px; padding: 14px 16px; cursor: pointer; font-weight: 700; list-style: none; min-height: 48px; }
+.wa-tpl summary::-webkit-details-marker { display: none; }
+.wa-tpl[open] summary { border-bottom: 1px solid var(--line-2); }
+.wa-tpl > :not(summary) { margin: 12px 16px; }
+.wa-textarea { width: calc(100% - 32px); font-size: 14px; line-height: 1.5; resize: vertical; font-family: var(--font); }
+@media (min-width: 720px) { .wa-list { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1200px) { .wa-list { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .wa-actions .btn span { font-size: 12.5px; } .wa-card { padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { .wa-btn, .wa-card { transition: none; } }
+.pdf-mode .paper .grid td { height: 26px; font-size: 13px; }
+.pdf-mode .paper .grid thead th { height: 32px; }
+.pdf-mode .paper .grid thead tr.grp + tr th { top: 0; }
+.pdf-mode .paper .paper-ttd { margin-top: 18px; }
+@media (max-width: 600px) {
+  .w-tools .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .w-tools .btn-row .btn { justify-content: center; min-height: 44px; }
+  .w-tools #w-copy-nilai { grid-column: 1 / -1; order: -1; background: var(--g-600); color: #fff; border-color: var(--g-600); }
+  .w-tools #w-copy-all { grid-column: 1 / -1; }
+  .w-tools #w-print { display: none; }
+}

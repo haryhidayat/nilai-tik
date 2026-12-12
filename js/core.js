@@ -240,6 +240,7 @@ const ICONS = {
   save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  whatsapp: '<path d="M3.5 20.5l1.2-4.3A8.5 8.5 0 1 1 8 19.4z"/><path d="M9 8.6c0 3.4 3 6.4 6.4 6.4l1.1-1.4-2-1-1 .9a5 5 0 0 1-2.9-2.9l.9-1-1-2z"/>',
   send: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
@@ -387,4 +388,65 @@ function cariUrutHtml(id, mode, q = '') {
     <label class="field-inline search"><span class="sr-only">Cari siswa</span>${icon('search', 16)}<input class="input" id="${id}-cari" placeholder="Cari nama / NIS / kursi (mis. B3)" autocomplete="off" value="${esc(q)}"></label>
     <div class="seg seg-sm" id="${id}-urut" role="group" aria-label="Urutkan">${URUT_SISWA.map(u => `<button type="button" class="seg-btn ${u.k === mode ? 'active' : ''}" data-urut="${u.k}">${u.label}</button>`).join('')}</div>
     <span class="cari-info muted small" id="${id}-info"></span></div>`;
+}
+
+/* ---------- Tanda tangan guru (scan) ---------- */
+function ttdGuruImg(s) { return s && s.ttd_guru ? `<img class="ttd-img" src="${s.ttd_guru}" alt="Tanda tangan ${esc(s.nama_guru || 'guru')}">` : ''; }
+/** Kecilkan scan tanda tangan & buat latar putih/abu terang menjadi transparan. */
+function prosesTtd(file, maxW = 480) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      const g = c.getContext('2d'); g.drawImage(img, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const l = (p[i] + p[i + 1] + p[i + 2]) / 3;
+        if (l > 200) p[i + 3] = 0;                                   // latar kertas → transparan
+        else if (l > 150) p[i + 3] = Math.round(p[i + 3] * (200 - l) / 50); // tepi halus
+      }
+      g.putImageData(d, 0, 0);
+      URL.revokeObjectURL(img.src);
+      let url = c.toDataURL('image/webp', 0.9);
+      if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/png');
+      res(url);
+    };
+    img.onerror = () => rej(new Error('File bukan gambar'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/* ---------- Unduh PDF (html2pdf dimuat hanya saat dibutuhkan) ---------- */
+const PDF_LIB = 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.3/dist/html2pdf.bundle.min.js';
+function muatScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`) && window.html2pdf) return res();
+    const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Gagal memuat pembuat PDF'));
+    document.head.appendChild(s);
+  });
+}
+async function unduhPdf(el, filename) {
+  toast('Menyiapkan PDF…', 'info', 2500);
+  try {
+    await muatScript(PDF_LIB);
+    document.body.classList.add('pdf-mode');
+    await new Promise(r => setTimeout(r, 60));
+    // Halaman PDF selebar isi kertas (berproporsi A4), jadi tidak ada kolom terpotong;
+    // saat dicetak, "sesuaikan ke halaman" membuatnya pas di A4.
+    const mm = px => px * 25.4 / 96, w = Math.max(el.scrollWidth, el.offsetWidth), m = 28;
+    const pw = mm(w + m * 2), ph = pw * 297 / 210;
+    await window.html2pdf().set({
+      margin: mm(m), filename: filename.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf',
+      image: { type: 'jpeg', quality: 0.95 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
+      jsPDF: { unit: 'mm', format: [pw, ph], orientation: 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.paper-ttd'] }
+    }).from(el).save();
+    toast('PDF terunduh', 'success');
+  } catch (err) {
+    toast('PDF gagal dibuat, dibuka jendela cetak — pilih "Simpan sebagai PDF".', 'warn', 5000);
+    window.print();
+  } finally { document.body.classList.remove('pdf-mode'); }
 }
