@@ -817,14 +817,14 @@ PAGES.rapor = {
          * 1 sumber → nilainya diganti; beberapa sumber (rata-rata) → semua digeser sama besar;
          * Tertinggi/Terakhir → nilai sumber yang dipakai diganti. Koreksi NR langsung, atau sel
          * yang diubah normalisasi, tetap disimpan sebagai koreksi rapor. */
-        const tulisBalik = () => {
+        const tulisBalik = (u = ubah) => {
           const h0 = hitung(tabK, false), byId = {}, penById = {};
           h0.rows.forEach(r => { byId[r.id_siswa] = r; });
           (D.b.penilaian || []).forEach(p => { penById[p.id_penilaian] = p; });
           const baru = {}, alasan = new Set(); let tetap = 0;
           const set = (p, ids, v) => { baru[p.id_penilaian + '|' + ids] = String(Math.max(0, Math.min(num(p.nilai_maks) || 100, Math.round(v)))); };
-          Object.keys(ubah).forEach(ids => {
-            const m = ubah[ids], r = byId[ids]; if (!r) return;
+          Object.keys(u).forEach(ids => {
+            const m = u[ids], r = byId[ids]; if (!r) return;
             if (num(m.NR) !== null) { tetap++; alasan.add('koreksi NR'); }
             h0.kolom.forEach((kk, i) => {
               const T = num(m[kk.label]); if (T === null) return;
@@ -852,17 +852,19 @@ PAGES.rapor = {
           const simpanMap = nilaiMap; nilaiMap = Object.assign({}, nilaiMap, baru);
           const h1 = hitung(tabK, false); nilaiMap = simpanMap;
           h1.rows.forEach(r => {
-            const m = ubah[r.id_siswa]; if (!m) return;
+            const m = u[r.id_siswa]; if (!m) return;
             h1.kolom.forEach((kk, i) => { if (num(m[kk.label]) !== null && r.vals[i] === num(m[kk.label])) delete m[kk.label]; });
-            if (!Object.keys(m).length) delete ubah[r.id_siswa];
+            if (!Object.keys(m).length) delete u[r.id_siswa];
           });
           return { rows, tetap, alasan: [...alasan] };
         };
         const infoKor = () => {
           const n = Object.values(ubah).reduce((s, m) => s + Object.keys(m).length, 0);
-          $('#rp-kor-info').textContent = n ? `${n} nilai dikoreksi` : '';
+          // koreksi lama yang belum diteruskan ke Bank Nilai (mis. disimpan sebelum fitur ini ada)
+          const tunda = n ? tulisBalik(JSON.parse(JSON.stringify(ubah))).rows.length : 0;
+          $('#rp-kor-info').innerHTML = n ? `${n} nilai dikoreksi${tunda ? ` · <b class="warn-text">${tunda} nilai belum masuk Bank Nilai</b>` : ''}` : '';
           $('#rp-kor-reset').classList.toggle('hidden', !n);
-          updateSaveBtn($('#rp-kor-save'), korDirty() ? 1 : 0);
+          updateSaveBtn($('#rp-kor-save'), korDirty() || tunda ? 1 : 0);
         };
         infoKor();
         const tampilCari = () => {
