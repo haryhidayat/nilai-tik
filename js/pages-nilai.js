@@ -354,11 +354,23 @@ PAGES.nilai = {
     const pens = () => D.penilaian(per.id_periode, kelas());
     saklarNilaiSiswa($('#nl-lihat'), () => grid && grid.setColumns(cols()));
     let urut = Store.get('urutSiswa') || 'absen', cari = '';
-    const rowsData = () => urutSiswa(D.anggota(kelasId, per).map((s, i) => {
+    let urutNilai = null; // { key, dir: 'desc' | 'asc' } — urut menurut nilai satu kolom
+    /** Urutkan menurut nilai kolom; nilai kosong selalu di bawah, nilai sama → urutan dasar. */
+    const terapkanUrut = list => {
+      const a = urutSiswa(list, urut);
+      if (!urutNilai) return a;
+      const k = urutNilai.key, arah = urutNilai.dir === 'asc' ? 1 : -1;
+      return a.map((r, i) => [r, i]).sort(([x, i], [y, j]) => {
+        const vx = num(x[k]), vy = num(y[k]);
+        if (vx === null || vy === null) return (vx === null) - (vy === null) || i - j;
+        return (vx - vy) * arah || i - j;
+      }).map(p => p[0]);
+    };
+    const rowsData = () => terapkanUrut(D.anggota(kelasId, per).map((s, i) => {
       const r = { id_siswa: s.id_siswa, no: i + 1, nama: s.nama, no_absen: s.no_absen || String(i + 1), no_duduk: s.no_duduk || '', nis: s.nis, nisn: s.nisn };
       pens().forEach(p => { r[p.id_penilaian] = nilaiMap[p.id_penilaian + '|' + s.id_siswa] ?? ''; });
       return r;
-    }), urut);
+    }));
     const cols = () => [
       { key: 'no', title: 'No', width: 44, align: 'center', readOnly: true },
       { key: 'nama', title: 'Nama Siswa', width: 220, readOnly: true, html: (v, r) => esc(v) + (r.no_duduk ? `<span class="nm-kursi">${esc(r.no_duduk)}</span>` : '') },
@@ -371,7 +383,7 @@ PAGES.nilai = {
           validate: v => v !== '' && v != null && (num(v) === null || num(v) < 0 || num(v) > max) ? `Nilai harus angka 0–${max}` : null,
           headerHtml: () => `<div class="ph"><span class="ph-title" title="${esc(p.judul)}">${esc(p.judul)}</span>
             <span class="ph-meta"><span class="tag tag-${p.jenis.toLowerCase()}">${esc(p.jenis)}</span>${tp ? `<span class="tag">${esc(tp.kode)}</span>` : ''}${!p.id_kelas ? '<span class="tag" title="Berlaku untuk semua rombel">semua</span>' : ''}</span>
-            <span class="ph-act"><button class="btn-icon xs" data-eye="${p.id_penilaian}" aria-label="${isTrue(p.tampil_ke_siswa) ? 'Sembunyikan dari siswa' : 'Tampilkan ke siswa'}" title="${isTrue(p.tampil_ke_siswa) ? 'Terlihat siswa — klik untuk sembunyikan' : 'Tersembunyi — klik untuk tampilkan ke siswa'}">${icon(isTrue(p.tampil_ke_siswa) ? 'eye' : 'eyeoff', 14)}</button><button class="btn-icon xs" data-editcol="${p.id_penilaian}" aria-label="Ubah kolom ${esc(p.judul)}">${icon('edit', 14)}</button></span></div>`
+            <span class="ph-act"><button class="btn-icon xs ${urutNilai && urutNilai.key === p.id_penilaian ? 'on' : ''}" data-sortcol="${p.id_penilaian}" aria-label="Urutkan menurut ${esc(p.judul)}" title="${urutNilai && urutNilai.key === p.id_penilaian ? (urutNilai.dir === 'desc' ? 'Tertinggi di atas — klik: terendah di atas' : 'Terendah di atas — klik: kembali ke urutan biasa') : 'Urutkan: nilai tertinggi di atas'}">${icon(urutNilai && urutNilai.key === p.id_penilaian ? (urutNilai.dir === 'desc' ? 'sortdown' : 'sortup') : 'sortnone', 14)}</button><button class="btn-icon xs" data-eye="${p.id_penilaian}" aria-label="${isTrue(p.tampil_ke_siswa) ? 'Sembunyikan dari siswa' : 'Tampilkan ke siswa'}" title="${isTrue(p.tampil_ke_siswa) ? 'Terlihat siswa — klik untuk sembunyikan' : 'Tersembunyi — klik untuk tampilkan ke siswa'}">${icon(isTrue(p.tampil_ke_siswa) ? 'eye' : 'eyeoff', 14)}</button><button class="btn-icon xs" data-editcol="${p.id_penilaian}" aria-label="Ubah kolom ${esc(p.judul)}">${icon('edit', 14)}</button></span></div>`
         };
       })
     ];
@@ -457,13 +469,19 @@ PAGES.nilai = {
       if (e.key === 'Escape') { cari = ''; cariInp.value = ''; tampilCari(); }
       if (e.key === 'Enter') { e.preventDefault(); if (cari.trim() && hits().length) { if (!grid.focus) keHasil(false); grid.sink && grid.sink.focus({ preventScroll: true }); } }
     };
-    $$('#nl-urut [data-urut]', el).forEach(b => b.onclick = () => {
-      urut = b.dataset.urut; Store.set('urutSiswa', urut);
-      $$('#nl-urut .seg-btn', el).forEach(x => x.classList.toggle('active', x === b));
+    const urutkanUlang = () => {
+      $$('#nl-urut .seg-btn', el).forEach(x => x.classList.toggle('active', !urutNilai && x.dataset.urut === urut));
+      const chip = $('#nl-urutnilai'), p = urutNilai && D.b.penilaian.find(x => x.id_penilaian === urutNilai.key);
+      if (chip) chip.innerHTML = p ? `<button type="button" class="chip-urut" id="nl-urutnilai-x" title="Hapus urutan nilai">${icon(urutNilai.dir === 'desc' ? 'sortdown' : 'sortup', 14)}<span>${esc(p.judul)}: ${urutNilai.dir === 'desc' ? 'tertinggi' : 'terendah'} di atas</span>${icon('x', 13)}</button>` : '';
+      $('#nl-urutnilai-x') && ($('#nl-urutnilai-x').onclick = () => { urutNilai = null; urutkanUlang(); });
       if (!grid) return;
-      const sorted = urutSiswa(grid.getData(), urut);
+      const sorted = terapkanUrut(grid.getData());
       grid.data.splice(0, grid.data.length, ...sorted);
-      grid.anchor = grid.focus = null; grid.renderBody(); paintKosong();
+      grid.anchor = grid.focus = null; grid.setColumns(cols()); paintKosong();
+    };
+    $('#nl-info').insertAdjacentHTML('beforebegin', '<span id="nl-urutnilai"></span>');
+    $$('#nl-urut [data-urut]', el).forEach(b => b.onclick = () => {
+      urut = b.dataset.urut; Store.set('urutSiswa', urut); urutNilai = null; urutkanUlang();
     });
 
     const sel = $('#nl-kelas');
@@ -474,7 +492,12 @@ PAGES.nilai = {
     });
 
     $('#nl-grid').addEventListener('click', async e => {
-      const eye = e.target.closest('[data-eye]'), ed = e.target.closest('[data-editcol]');
+      const eye = e.target.closest('[data-eye]'), ed = e.target.closest('[data-editcol]'), so = e.target.closest('[data-sortcol]');
+      if (so) {
+        const key = so.dataset.sortcol;
+        urutNilai = !urutNilai || urutNilai.key !== key ? { key, dir: 'desc' } : urutNilai.dir === 'desc' ? { key, dir: 'asc' } : null;
+        urutkanUlang(); return;
+      }
       if (eye) {
         const p = D.b.penilaian.find(x => x.id_penilaian === eye.dataset.eye);
         const on = !isTrue(p.tampil_ke_siswa);

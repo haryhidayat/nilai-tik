@@ -258,6 +258,9 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 4. Periksa tabel **Perbandingan Antar Kelas** dan **Cek Kelayakan** per siswa. **Tindak** berarti ada nilai kosong atau belum tuntas. **Periksa** berarti dikatrol banyak, nilai antar-kolom berbeda jauh (mungkin salah input), ASAS jauh dari nilai harian, nilai jauh di bawah rata-rata kelas, atau kehadiran rendah.
 5. Klik **Simpan Pengaturan**, lalu **Kirim ke Wali Kelas** (bisa dari halaman ini atau dari Nilai Rapor). Nilai di Bank Nilai tetap asli.
 
+### Urutkan menurut nilai (Bank Nilai)
+Di judul setiap kolom nilai ada tombol urut (ikon panah garis). Klik sekali: **nilai tertinggi di atas**. Klik lagi: **terendah di atas**. Klik ketiga kali: kembali ke urutan biasa. Nilai yang masih kosong selalu di paling bawah. Nilai tetap bisa diisi dan disimpan saat tabel sedang diurutkan. Untuk kembali cepat, klik tanda × pada label urutan atau pilih No absen / Tempat duduk / Nama.
+
 ### Kirim link nilai ke wali kelas lewat WhatsApp (nyaman dari HP)
 1. Sekali saja: buka **Pengaturan → Profil Guru**, klik **Unggah tanda tangan**. Pakai foto tanda tangan di kertas putih yang dipotong rapat; latar putihnya dihapus otomatis. Klik **Simpan**. Tanda tangan muncul di halaman wali kelas, di PDF, dan di Arsip Rapor.
 2. Kirim nilai seperti biasa (**Nilai Rapor → Kirim ke Wali Kelas**).

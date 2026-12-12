@@ -833,3 +833,10 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
   .w-tools #w-copy-all { grid-column: 1 / -1; }
   .w-tools #w-print { display: none; }
 }
+
+/* ---------- Urut menurut nilai (Bank Nilai) ---------- */
+.btn-icon.xs.on { background: var(--g-600); color: #fff; }
+.btn-icon.xs.on:hover { background: var(--g-700); color: #fff; }
+.chip-urut { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--g-300); background: var(--g-50); color: var(--g-800); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.chip-urut:hover { background: var(--g-100); }
+.chip-urut .ic:last-child { opacity: .7; }
