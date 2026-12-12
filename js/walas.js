@@ -47,12 +47,11 @@ function render() {
     <div class="w-tools card no-print">
       <div class="btn-row">
         <button class="btn btn-soft btn-sm" id="w-copy-all">${icon('copy', 16)}<span>Salin semua</span></button>
-        <button class="btn btn-ghost btn-sm" id="w-copy-nilai">${icon('copy', 16)}<span>Salin nilai saja</span></button>
+        <button class="btn btn-ghost btn-sm" id="w-copy-nilai" data-tip="Tanpa judul, tanpa NR — langsung tempel ke aplikasi rapor">${icon('copy', 16)}<span>Salin nilai (${esc(areaNilai(spec).label)})</span></button>
         <button class="btn btn-ghost btn-sm" id="w-xls">${icon('download', 16)}<span>Unduh Excel</span></button>
         <button class="btn btn-ghost btn-sm" id="w-print">${icon('printer', 16)}<span>Cetak</span></button>
       </div>
-      <div class="col-copy"><span class="muted small">Salin per kolom:</span>${spec.cols.map((c, i) => i === 0 ? '' : `<button class="btn-chip" data-col="${i}">${icon('copy', 12)}${esc(c.title)}</button>`).join('')}</div>
-      <p class="hint">${icon('info', 16)}<span>Blok sel di tabel (klik lalu seret, atau <kbd>Shift</kbd>+panah) lalu <kbd>Ctrl</kbd>+<kbd>C</kbd>, kemudian tempel di Excel / aplikasi rapor.</span></p>
+      <p class="hint">${icon('info', 16)}<span>Perlu sebagian saja? Blok sel di tabel (klik lalu seret), lalu <b>klik kanan → Salin</b> atau <kbd>Ctrl</kbd>+<kbd>C</kbd>.</span></p>
     </div>
     <article class="paper card">
       <header class="paper-kop">
@@ -76,10 +75,13 @@ function render() {
     await copyText(toTSV([head, ...rows])); toast('Seluruh tabel tersalin');
   };
   $('#w-copy-nilai').onclick = async () => {
-    const vc = spec.cols.filter(c => c.key.startsWith('v') || c.key === 'nr');
-    await copyText(toTSV(spec.data.map(r => vc.map(c => r[c.key] ?? '')))); toast('Kolom nilai tersalin (tanpa judul)');
+    const a = areaNilai(spec);
+    await copyText(toTSV(spec.data.map(r => a.cols.map(c => r[c.key] ?? ''))));
+    // tandai area yang disalin di tabel
+    const i1 = spec.cols.indexOf(a.cols[0]), i2 = spec.cols.indexOf(a.cols[a.cols.length - 1]);
+    if (i1 >= 0 && spec.data.length) { W.grid.anchor = { r: 0, c: i1 }; W.grid.focus = { r: spec.data.length - 1, c: i2 }; W.grid._paintSel(); }
+    toast(`Nilai ${a.label} tersalin (${spec.data.length} siswa, tanpa judul)`);
   };
-  $$('[data-col]').forEach(b => b.onclick = async () => { const i = +b.dataset.col; await copyText(W.grid.columnTSV(i)); W.grid.selectColumn(i); toast(`Kolom "${spec.cols[i].title}" tersalin`); });
   $('#w-xls').onclick = () => { const x = raporAOA(hasil, info); exportXlsx(`Daftar Nilai ${s.mata_pelajaran || 'TIK'} ${k.nama_kelas} ${kr.label || ''}`, [{ name: k.nama_kelas, ...x }]); };
   $('#w-print').onclick = () => window.print();
   const t = $('#w-terima');
@@ -90,4 +92,11 @@ function render() {
       toast('Terima kasih! Konfirmasi sudah tercatat.'); render();
     } catch (err) { toast(err.message, 'error'); }
   }));
+}
+
+/** Kolom nilai Materi 1 … ASAS (tanpa NR). */
+function areaNilai(spec) {
+  const cols = spec.cols.filter(c => /^v\d+$/.test(c.key));
+  const label = cols.length ? cols[0].title + (cols.length > 1 ? ' – ' + cols[cols.length - 1].title : '') : 'nilai';
+  return { cols, label };
 }

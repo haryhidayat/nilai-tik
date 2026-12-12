@@ -368,6 +368,11 @@ class Grid {
       if (td.dataset.r == null) return;
       if (this.editing) this.commitEdit(true);
       e.preventDefault();
+      if (e.button === 2) {           // klik kanan: pertahankan blok bila diklik di dalamnya
+        const s = this._rect(), r = +td.dataset.r, c = +td.dataset.c;
+        if (!(s && r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2)) this.select(r, c);
+        this._focusSink(); return;
+      }
       this.select(+td.dataset.r, +td.dataset.c, e.shiftKey);
       dragging = true;
       this._focusSink();
@@ -378,6 +383,12 @@ class Grid {
       if (td && td.dataset.r != null) { this.focus = { r: +td.dataset.r, c: +td.dataset.c }; this._paintSel(); }
     });
     document.addEventListener('mouseup', () => { dragging = false; });
+    this.wrap.addEventListener('contextmenu', e => {
+      const td = e.target.closest('td[data-c]');
+      if (!td || td.dataset.r == null || !this.tbody.contains(td) || td.classList.contains('editing')) return;
+      e.preventDefault();
+      this._menu(e.clientX, e.clientY);
+    });
     this.wrap.addEventListener('dblclick', e => {
       const td = e.target.closest('td[data-c]');
       if (td && !this.o.readOnly) { this.select(+td.dataset.r, +td.dataset.c); this.startEdit(); }
@@ -405,7 +416,63 @@ class Grid {
   }
 }
 
+/* ---------- Menu klik kanan (seperti Excel) ---------- */
+Grid.prototype._menu = function (x, y) {
+  closeGridMenu();
+  const s = this._rect(); if (!s) return;
+  const ro = this.o.readOnly;
+  const n = (s.r2 - s.r1 + 1) * (s.c2 - s.c1 + 1);
+  const items = [
+    { k: 'copy', ic: 'copy', label: n > 1 ? `Salin ${n} sel` : 'Salin', key: 'Ctrl+C' },
+    { k: 'copyHead', ic: 'copy', label: 'Salin dengan judul kolom' },
+    ...(ro ? [] : [
+      { sep: true },
+      { k: 'cut', ic: 'x', label: 'Potong', key: 'Ctrl+X' },
+      { k: 'paste', ic: 'layers', label: 'Tempel', key: 'Ctrl+V' },
+      { k: 'clear', ic: 'trash', label: 'Hapus isi', key: 'Delete' },
+      { k: 'undo', ic: 'undo', label: 'Urungkan', key: 'Ctrl+Z', off: !this.undoStack.length }
+    ]),
+    { sep: true },
+    { k: 'all', ic: 'table', label: 'Pilih semua', key: 'Ctrl+A' }
+  ];
+  const m = document.createElement('div');
+  m.className = 'grid-menu'; m.setAttribute('role', 'menu');
+  m.innerHTML = items.map(it => it.sep ? '<div class="gm-sep" role="separator"></div>'
+    : `<button type="button" role="menuitem" data-k="${it.k}" ${it.off ? 'disabled' : ''}>${icon(it.ic, 15)}<span>${it.label}</span>${it.key ? `<kbd>${it.key}</kbd>` : ''}</button>`).join('');
+  document.body.appendChild(m);
+  const w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(6, Math.min(x, innerWidth - w - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(y, innerHeight - h - 6)) + 'px';
+  requestAnimationFrame(() => m.classList.add('show'));
+  m.addEventListener('mousedown', e => e.preventDefault());
+  m.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-k]'); if (!b) return;
+    closeGridMenu();
+    const k = b.dataset.k;
+    if (k === 'copy') { await copyText(this.selectionTSV()); toast('Tersalin — tempel di Excel / aplikasi rapor', 'success', 1500); }
+    if (k === 'copyHead') {
+      const t = this.selectionTSV(); const head = this.cols.slice(s.c1, s.c2 + 1).map(c => c.title);
+      await copyText(toTSV([head]) + '\n' + t); toast('Tersalin beserta judul kolom', 'success', 1500);
+    }
+    if (k === 'cut') { await copyText(this.selectionTSV()); this.clearSelection(); }
+    if (k === 'paste') {
+      try { const t = await navigator.clipboard.readText(); this.paste(t); }
+      catch (err) { toast('Browser tidak mengizinkan tempel dari menu. Tekan Ctrl+V.', 'info', 3000); }
+    }
+    if (k === 'clear') this.clearSelection();
+    if (k === 'undo') this.undo();
+    if (k === 'all') this.selectAll();
+    this._focusSink();
+  });
+};
+function closeGridMenu() { $$('.grid-menu').forEach(m => m.remove()); }
+['mousedown', 'scroll', 'resize', 'blur'].forEach(ev => window.addEventListener(ev, e => {
+  if (ev === 'mousedown' && e.target.closest && e.target.closest('.grid-menu')) return;
+  closeGridMenu();
+}, true));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGridMenu(); });
+
 /** Toolbar standar untuk grid: Tambah, Hapus, Salin semua, Unduh Excel. */
 function gridHint() {
-  return `<div class="hint">${icon('info', 16)}<span>Blok sel lalu <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> seperti Excel. Ketik langsung untuk mengubah, <kbd>Delete</kbd> mengosongkan, <kbd>Ctrl</kbd>+<kbd>Z</kbd> membatalkan.</span></div>`;
+  return `<div class="hint">${icon('info', 16)}<span>Blok sel lalu <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>V</kbd> seperti Excel. Ketik langsung untuk mengubah, <kbd>Delete</kbd> mengosongkan, <kbd>Ctrl</kbd>+<kbd>Z</kbd> membatalkan. <b>Klik kanan</b> untuk menu salin/tempel.</span></div>`;
 }

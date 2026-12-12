@@ -755,3 +755,20 @@ button.seat:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(16,
 .nm-aturan ul { margin: 8px 0 0; padding-left: 18px; } .nm-aturan li { margin: 4px 0; }
 .t-red { color: var(--red); } .t-amber { color: var(--amber); }
 .hint.warn a, .hint a { color: inherit; }
+
+/* ---------- Langkah kelas ‹ › ---------- */
+.kelas-step { display: inline-flex; align-items: center; gap: 6px; }
+.nav-btn.sm { width: 38px; height: 38px; border-radius: 10px; }
+.nav-btn:disabled { opacity: .35; cursor: default; background: #fff; }
+
+/* ---------- Menu klik kanan grid ---------- */
+.grid-menu { position: fixed; z-index: 2000; min-width: 230px; padding: 6px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); opacity: 0; transform: translateY(-4px); transition: opacity .12s, transform .12s; }
+.grid-menu.show { opacity: 1; transform: none; }
+.grid-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; background: transparent; border-radius: 8px; font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; text-align: left; }
+.grid-menu button:hover:not(:disabled) { background: var(--g-50); color: var(--g-800); }
+.grid-menu button:disabled { opacity: .4; cursor: default; }
+.grid-menu button span { flex: 1; }
+.grid-menu kbd { font-size: 11px; color: var(--muted); }
+.grid-menu svg { color: var(--muted); flex: none; }
+.gm-sep { height: 1px; background: var(--line-2); margin: 4px 6px; }
+@media print { .grid-menu { display: none !important; } }

@@ -421,7 +421,7 @@ PAGES.absensi = {
 
     el.innerHTML = `
       <div class="toolbar card-flat">
-        ${fixed ? '' : kelasSelect('ab-kelas', kelasId)}
+        ${fixed ? '' : kelasStep('ab-kelas', kelasId)}
         <label class="field-inline"><span>Tanggal</span><input type="date" class="input" id="ab-tgl" value="${tanggal}"></label>
         <div class="seg"><button class="seg-btn active" data-view="isi">${icon('edit', 16)} Isi Absensi</button><button class="seg-btn" data-view="rekap">${icon('chart', 16)} Rekap & Statistik</button></div>
         <span class="grow"></span>
@@ -567,6 +567,7 @@ PAGES.absensi = {
     const guard = async () => !dirty() || await confirmBox('Perubahan belum disimpan', 'Buang perubahan absensi?', 'Buang', true);
 
     const sel = $('#ab-kelas');
+    bindKelasStep(el);
     sel && (sel.onchange = async () => { if (!await guard()) { sel.value = kelasId; return; } kelasId = rememberKelas(sel.value); idSesi = ''; load(); });
     $('#ab-tgl').onchange = async e => { if (!await guard()) { e.target.value = tanggal; return; } tanggal = e.target.value || todayISO(); idSesi = ''; loadCur(); draw(); };
     $$('[data-view]', el).forEach(b => b.onclick = () => { view = b.dataset.view; $$('[data-view]', el).forEach(x => x.classList.toggle('active', x === b)); draw(); });

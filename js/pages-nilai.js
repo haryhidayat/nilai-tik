@@ -336,7 +336,7 @@ PAGES.nilai = {
     let nilaiMap = null, grid = null;
     el.innerHTML = `<div class="card">
       <div class="toolbar">
-        ${fixed ? '' : kelasSelect('nl-kelas', kelasId)}
+        ${fixed ? '' : kelasStep('nl-kelas', kelasId)}
         <span class="grow"></span>
         <button class="btn btn-soft btn-sm" id="nl-addcol">${icon('plus', 16)}<span>Kolom nilai</span></button>
         <button class="btn btn-ghost btn-sm" id="nl-quiz">${icon('copy', 16)}<span>Tempel Nama + Nilai</span></button>
@@ -467,6 +467,7 @@ PAGES.nilai = {
     });
 
     const sel = $('#nl-kelas');
+    bindKelasStep(el);
     sel && (sel.onchange = async () => {
       if (grid && grid.isDirty() && !await confirmBox('Perubahan belum disimpan', 'Ganti kelas dan buang perubahan?', 'Buang', true)) { sel.value = kelasId; return; }
       kelasId = rememberKelas(sel.value); reload();

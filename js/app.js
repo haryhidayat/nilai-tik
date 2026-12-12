@@ -227,6 +227,27 @@ function kelasSelect(id, selected, withAll) {
     ${D.levels().map(lv => `<optgroup label="Kelas ${lv}">${D.kelasByLevel(lv).map(k => `<option value="${k.id_kelas}" ${k.id_kelas === selected ? 'selected' : ''}>${esc(k.nama_kelas)}</option>`).join('')}</optgroup>`).join('')}
   </select></label>`;
 }
+/** Select kelas dengan tombol ‹ › untuk pindah ke kelas sebelum/berikutnya. */
+function kelasStep(id, selected, withAll) {
+  return `<div class="kelas-step">
+    <button type="button" class="btn-icon nav-btn sm" data-step="-1" data-for="${id}" aria-label="Kelas sebelumnya" data-tip="Kelas sebelumnya">${icon('left', 18)}</button>
+    ${kelasSelect(id, selected, withAll)}
+    <button type="button" class="btn-icon nav-btn sm" data-step="1" data-for="${id}" aria-label="Kelas berikutnya" data-tip="Kelas berikutnya">${icon('right', 18)}</button></div>`;
+}
+function bindKelasStep(root) {
+  $$('[data-step]', root).forEach(b => {
+    const sel = $('#' + b.dataset.for, root); if (!sel) return;
+    const paint = () => $$(`[data-for="${b.dataset.for}"]`, root).forEach(x => { const i = sel.selectedIndex + +x.dataset.step; x.disabled = i < 0 || i >= sel.options.length; });
+    b.onclick = () => {
+      const i = sel.selectedIndex + +b.dataset.step;
+      if (i < 0 || i >= sel.options.length) return;
+      sel.selectedIndex = i; sel.dispatchEvent(new Event('change'));
+      setTimeout(paint, 0);
+    };
+    sel.addEventListener('change', () => setTimeout(paint, 0));
+    paint();
+  });
+}
 function rememberKelas(v) { if (v) Store.set('kelasTerakhir', v); return v; }
 function lastKelas() { const k = Store.get('kelasTerakhir'); return D.kelasById(k) ? k : (D.kelas()[0] || {}).id_kelas; }
 
