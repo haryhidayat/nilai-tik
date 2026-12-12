@@ -263,7 +263,12 @@ Di **Pratinjau Daftar Nilai Rapor**:
 - **Cari** nama / NIS / NISN untuk langsung menemukan siswa.
 - **Urutkan**: No absen, Nama, NR tertinggi/terendah, setiap kolom (mis. ASAS tertinggi), atau *Yang dikoreksi dulu*. Nilai kosong selalu di bawah.
 - **Koreksi**: klik angka lalu ketik nilai baru. Bila kolom Materi/ASTS/ASAS dikoreksi, NR ikut dihitung ulang; NR juga bisa dikoreksi langsung. Sel yang dikoreksi berwarna oranye (arahkan kursor untuk melihat nilai hitungan aslinya). Kosongkan sel (Delete) untuk kembali ke nilai hitungan. Klik **Simpan Koreksi**.
-- Koreksi hanya berlaku di rapor (ikut ke wali kelas, Excel, Salin); nilai di Bank Nilai tidak berubah. Bila nilai sudah pernah dikirim, klik **Kirim ke Wali Kelas** lagi setelah menyimpan koreksi.
+- Saat **Simpan Koreksi**, nilai sumbernya di **Bank Nilai ikut diperbarui**:
+  - kolom dengan 1 sumber (mis. ASAS ← SAS) → nilai itu diganti;
+  - kolom gabungan rata-rata (mis. Materi 1 = Tugas + Kuis) → semua nilai sumber digeser sama besar supaya rata-ratanya pas;
+  - kolom "Tertinggi"/"Terakhir" → nilai sumber yang dipakai diganti.
+- Yang **tetap hanya di rapor**: koreksi **NR** langsung, dan sel yang nilainya hasil normalisasi. Sel ini tetap oranye.
+- Bila nilai sudah pernah dikirim, klik **Kirim ke Wali Kelas** lagi setelah menyimpan koreksi.
 - Tombol **Salin** selalu menyalin urut No absen, walau tabel sedang diurutkan.
 
 ### Urutkan menurut nilai (Bank Nilai)

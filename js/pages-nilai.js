@@ -320,6 +320,15 @@ function renderSesiDetail(el, id) {
 const JENIS = ['TUGAS', 'KUIS', 'PRAKTIK', 'ULANGAN', 'ASTS', 'ASAS', 'LAINNYA'];
 const SUMBER = [['MANUAL', 'Input manual'], ['QUIZIZZ', 'Quizizz / aplikasi kuis'], ['UPLOAD', 'Upload tugas']];
 
+/** Catat nilai yang baru disimpan ke peta nilai & cache lokal (agar Bank Nilai langsung terbaru). */
+function catatNilaiLokal(per, rows, nilaiMap) {
+  rows.forEach(x => { const k = x.id_penilaian + '|' + x.id_siswa; if (x.nilai === '') delete nilaiMap[k]; else nilaiMap[k] = x.nilai; });
+  const cache = Store.get('nilai:' + per.id_periode) || { nilai: [] };
+  const m = {}; (cache.nilai || []).forEach(([p, s, v]) => { m[p + '|' + s] = v; });
+  rows.forEach(x => { const k = x.id_penilaian + '|' + x.id_siswa; if (x.nilai === '') delete m[k]; else m[k] = x.nilai; });
+  Store.set('nilai:' + per.id_periode, { id_periode: per.id_periode, nilai: Object.keys(m).map(k => [...k.split('|'), m[k]]) });
+}
+
 function loadNilai(idPeriode, onData) {
   return swr('nilai:' + idPeriode, async () => (await Api.call('getNilai', { id_periode: idPeriode })).data, d => {
     const map = {}; (d.nilai || []).forEach(([p, s, v]) => { map[p + '|' + s] = v; });
@@ -525,11 +534,7 @@ PAGES.nilai = {
       grid.getDirty().forEach(r => Object.keys(r.__chg || {}).forEach(k => rows.push({ id_penilaian: k, id_siswa: r.id_siswa, nilai: r[k] ?? '' })));
       try {
         await Api.call('saveNilai', { rows });
-        rows.forEach(x => { const k = x.id_penilaian + '|' + x.id_siswa; if (x.nilai === '') delete nilaiMap[k]; else nilaiMap[k] = x.nilai; });
-        const cache = Store.get('nilai:' + per.id_periode) || { nilai: [] };
-        const m = {}; cache.nilai.forEach(([p, s, v]) => { m[p + '|' + s] = v; }); Object.assign(m, {});
-        rows.forEach(x => { const k = x.id_penilaian + '|' + x.id_siswa; if (x.nilai === '') delete m[k]; else m[k] = x.nilai; });
-        Store.set('nilai:' + per.id_periode, { id_periode: per.id_periode, nilai: Object.keys(m).map(k => [...k.split('|'), m[k]]) });
+        catatNilaiLokal(per, rows, nilaiMap);
         grid.markClean(); updateSaveBtn($('#nl-save'), 0);
         const sisa = kosongList().length;
         toast(`${rows.length} nilai tersimpan` + (sisa ? ` · masih ${sisa} nilai kosong` : ''), sisa ? 'warn' : 'success', sisa ? 4000 : 2500);
@@ -742,7 +747,7 @@ PAGES.rapor = {
           ${saveBtn('rp-kor-save', 'Simpan Koreksi')}
         </div>
         <div id="rp-grid">${nilaiMap ? '' : skeleton(4)}</div>
-        <p class="muted small rp-kor-hint">${icon('edit', 14)} Klik angka untuk <b>mengoreksi</b> nilai rapor siswa (hanya di rapor; Bank Nilai tidak berubah). Kosongkan sel (Delete) untuk kembali ke nilai hitungan. Sel <span class="kor-swatch"></span> = sudah dikoreksi.</p>`;
+        <p class="muted small rp-kor-hint">${icon('edit', 14)} Klik angka untuk <b>mengoreksi</b>, lalu <b>Simpan Koreksi</b> — nilai sumbernya di <b>Bank Nilai ikut diperbarui</b> (kolom gabungan: semua nilai sumber digeser sama besar). Koreksi NR langsung tetap hanya di rapor. Sel <span class="kor-swatch"></span> = belum disimpan / koreksi khusus rapor.</p>`;
       if (!nilaiMap) return;
       let hasil = hitung(tabK);
       if (!hasil.kolom.length) { $('#rp-grid').innerHTML = `<div class="empty-state">${icon('layers', 30)}<p>Susun kolom rapor dulu di panel Susunan Kolom.</p></div>`; $$('.rp-tools, .rp-kor-hint', box).forEach(x => x.classList.add('hidden')); }
@@ -808,6 +813,51 @@ PAGES.rapor = {
           g.data.forEach(r => { const o = byId[r.id_siswa]; if (o) Object.keys(o).forEach(k => { if (k !== 'no') r[k] = o[k]; }); });
           g.renderBody(); infoKor();
         };
+        /* Teruskan koreksi kolom ke Bank Nilai.
+         * 1 sumber → nilainya diganti; beberapa sumber (rata-rata) → semua digeser sama besar;
+         * Tertinggi/Terakhir → nilai sumber yang dipakai diganti. Koreksi NR langsung, atau sel
+         * yang diubah normalisasi, tetap disimpan sebagai koreksi rapor. */
+        const tulisBalik = () => {
+          const h0 = hitung(tabK, false), byId = {}, penById = {};
+          h0.rows.forEach(r => { byId[r.id_siswa] = r; });
+          (D.b.penilaian || []).forEach(p => { penById[p.id_penilaian] = p; });
+          const baru = {}, alasan = new Set(); let tetap = 0;
+          const set = (p, ids, v) => { baru[p.id_penilaian + '|' + ids] = String(Math.max(0, Math.min(num(p.nilai_maks) || 100, Math.round(v)))); };
+          Object.keys(ubah).forEach(ids => {
+            const m = ubah[ids], r = byId[ids]; if (!r) return;
+            if (num(m.NR) !== null) { tetap++; alasan.add('koreksi NR'); }
+            h0.kolom.forEach((kk, i) => {
+              const T = num(m[kk.label]); if (T === null) return;
+              if (r.vals_asli && r.vals_asli[i] !== r.vals[i]) { tetap++; alasan.add('nilai hasil normalisasi'); return; }
+              const kol = kolom[i] || {};
+              const src = (kol.sumber || []).map(id => penById[id]).filter(p => p && (!p.id_kelas || p.id_kelas === tabK));
+              if (!src.length) { tetap++; alasan.add('kolom tanpa sumber nilai'); return; }
+              const cur = src.map(p => ({ p, v: num(nilaiMap[p.id_penilaian + '|' + ids]) })), ada = cur.filter(x => x.v !== null);
+              if (kol.metode_gabung === 'MAKS') {
+                const top = ada.sort((a, b) => b.v - a.v)[0] || cur[0];
+                set(top.p, ids, T); ada.forEach(x => { if (x !== top && x.v > T) set(x.p, ids, T); });
+              } else if (kol.metode_gabung === 'TERAKHIR') {
+                const pool = ada.length ? ada : cur;
+                set(pool.sort((a, b) => String(a.p.tanggal || '').localeCompare(String(b.p.tanggal || ''))).pop().p, ids, T);
+              } else if (ada.length <= 1) {
+                (ada.length ? ada : cur).forEach(x => set(x.p, ids, T));
+              } else {
+                const d = T - ada.reduce((s, x) => s + x.v, 0) / ada.length;
+                ada.forEach(x => set(x.p, ids, x.v + d));
+              }
+            });
+          });
+          const rows = Object.keys(baru).filter(k => String(nilaiMap[k] ?? '') !== baru[k]).map(k => { const [id_penilaian, id_siswa] = k.split('|'); return { id_penilaian, id_siswa, nilai: baru[k] }; });
+          // koreksi yang sudah terpenuhi oleh Bank Nilai tidak perlu disimpan lagi sebagai koreksi
+          const simpanMap = nilaiMap; nilaiMap = Object.assign({}, nilaiMap, baru);
+          const h1 = hitung(tabK, false); nilaiMap = simpanMap;
+          h1.rows.forEach(r => {
+            const m = ubah[r.id_siswa]; if (!m) return;
+            h1.kolom.forEach((kk, i) => { if (num(m[kk.label]) !== null && r.vals[i] === num(m[kk.label])) delete m[kk.label]; });
+            if (!Object.keys(m).length) delete ubah[r.id_siswa];
+          });
+          return { rows, tetap, alasan: [...alasan] };
+        };
         const infoKor = () => {
           const n = Object.values(ubah).reduce((s, m) => s + Object.keys(m).length, 0);
           $('#rp-kor-info').textContent = n ? `${n} nilai dikoreksi` : '';
@@ -831,12 +881,18 @@ PAGES.rapor = {
         };
         $('#rp-kor-save').onclick = e => withBusy(e.currentTarget, async () => {
           if (hasGridErrors($('#rp-grid'))) return;
+          if (dirty()) return toast('Simpan susunan kolom dulu, lalu simpan koreksi.', 'warn');
           try {
+            const b = tulisBalik();
+            if (b.rows.length) { await Api.call('saveNilai', { rows: b.rows }); catatNilaiLokal(per, b.rows, nilaiMap); Store.del('dash:' + per.id_periode); }
             await simpanKoreksi(per, tabK, ubah); ubah = JSON.parse(JSON.stringify(koreksiKelas(per, tabK)));
-            g.markClean(); infoKor();
-            toast(st(tabK) ? 'Koreksi tersimpan. Klik Kirim ke Wali Kelas agar wali kelas melihat nilai terbaru.' : 'Koreksi tersimpan', st(tabK) ? 'warn' : 'success', st(tabK) ? 5000 : 2500);
+            const pesan = [b.rows.length ? `${b.rows.length} nilai diperbarui di Bank Nilai` : 'Koreksi tersimpan'];
+            if (b.tetap) pesan.push(`${b.tetap} koreksi hanya di rapor (${b.alasan.join(', ')})`);
+            if (st(tabK)) pesan.push('klik Kirim ke Wali Kelas agar wali kelas melihat nilai terbaru');
+            toast(pesan.join(' · '), b.tetap || st(tabK) ? 'warn' : 'success', b.tetap || st(tabK) ? 6000 : 3000);
+            drawPrev();
           } catch (err) { toast(err.message, 'error'); }
-        }).then(infoKor);
+        }).then(() => $('#rp-kor-save') && infoKor());
         $('#rp-kor-reset').onclick = async () => {
           if (!await confirmBox('Hapus semua koreksi', `Semua koreksi nilai rapor kelas ${k.nama_kelas} kembali ke nilai hitungan. Lanjutkan? (Klik Simpan Koreksi sesudahnya.)`, 'Hapus', true)) return;
           ubah = {}; segarkan();
