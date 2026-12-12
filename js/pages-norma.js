@@ -26,14 +26,54 @@ function susunanTersimpan(per, level) {
 }
 
 /** Hitung rapor beberapa kelas sekaligus lalu normalisasi sesuai lingkup. → { id_kelas: hasil } */
-function hitungRaporNorm({ per, kelasIds, kolom, rumus, nilaiMap, cfg }) {
+function hitungRaporNorm({ per, kelasIds, kolom, rumus, nilaiMap, cfg, koreksi }) {
   const map = {};
   kelasIds.forEach(id => {
     map[id] = hitungRapor({ periode: per, kelasId: id, siswa: D.anggota(id, per), penilaian: D.b.penilaian || [], nilaiMap: nilaiMap || {}, kolom, rumus });
   });
   if (cfg && cfg.lingkup === 'KELAS') kelasIds.forEach(id => terapkanNorma([map[id]], cfg));
   else terapkanNorma(kelasIds.map(id => map[id]), cfg);
+  // koreksi manual guru (dari tabel Nilai Rapor) dipasang paling akhir
+  if (koreksi !== false) kelasIds.forEach(id => terapkanKoreksi(map[id], typeof koreksi === 'function' ? koreksi(id) : koreksiKelas(per, id)));
   return map;
+}
+
+/* ---------- Koreksi manual nilai rapor ----------
+ * Disimpan di Pengaturan, kunci "koreksi_<id_periode>":
+ * { id_kelas: { id_siswa: { "<label kolom>": nilai, "NR": nilai } } }
+ * Nilai di Bank Nilai tidak berubah. */
+function koreksiSemua(per) { try { return JSON.parse(D.settings()['koreksi_' + per.id_periode] || '{}') || {}; } catch (e) { return {}; } }
+function koreksiKelas(per, idK) { return koreksiSemua(per)[idK] || {}; }
+async function simpanKoreksi(per, idK, map) {
+  const all = koreksiSemua(per);
+  Object.keys(map || {}).forEach(id => { if (!Object.keys(map[id]).length) delete map[id]; });
+  if (map && Object.keys(map).length) all[idK] = map; else delete all[idK];
+  const key = 'koreksi_' + per.id_periode, v = JSON.stringify(all);
+  if (v.length > 48000) throw new Error('Koreksi terlalu banyak untuk satu periode. Perbaiki sebagian langsung di Bank Nilai.');
+  await Api.call('saveSettings', { [key]: v });
+  State.boot.settings = Object.assign({}, State.boot.settings, { [key]: v }); Store.set('boot', State.boot);
+}
+/** Pasang koreksi ke hasil hitungRapor. Nilai sebelum koreksi disimpan di r.koreksi[key]. */
+function terapkanKoreksi(h, map) {
+  if (!h || !map || !Object.keys(map).length) return h;
+  let ada = false;
+  h.rows.forEach(r => {
+    const ov = map[r.id_siswa]; if (!ov) return;
+    const lama = r.vals.slice(), nrLama = r.nr, kor = {};
+    h.kolom.forEach((k, i) => { const v = num(ov[k.label]); if (v !== null && v !== r.vals[i]) { kor['v' + i] = r.vals[i]; r.vals[i] = v; } });
+    if (h.adaNR) {
+      const vn = num(ov.NR);
+      if (vn !== null) { if (vn !== r.nr) { kor.nr = r.nr; r.nr = vn; } }
+      else if (Object.keys(kor).length) {
+        // NR ikut menyesuaikan perubahan kolom (selisih katrol normalisasi tetap dipertahankan)
+        const a = hitungNR(h.kolom, lama, h.rumus || {}), b = hitungNR(h.kolom, r.vals, h.rumus || {});
+        r.nr = nrLama !== null && a !== null && b !== null ? Math.max(0, Math.min(100, nrLama + b - a)) : b;
+      }
+    }
+    if (Object.keys(kor).length) { r.koreksi = kor; ada = true; }
+  });
+  if (ada) h.summary = ringkasanRapor(h.rows, h.kolom.length, h.adaNR);
+  return h;
 }
 
 /** Rentang tanggal semester (perkiraan) untuk menghitung kehadiran. */

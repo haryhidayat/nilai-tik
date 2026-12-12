@@ -654,6 +654,10 @@ PAGES.rapor = {
     let level = fixedK ? String(fixedK.level) : (Store.get('raporLevel') || D.levels()[0]);
     let kolom = [], rumus = {}, base = '', nilaiMap = null, kiriman = [];
     let tabK = fixedK ? fixedK.id_kelas : null;
+    let ubah = null;                                   // koreksi yang sedang diedit untuk tabK
+    let urutR = Store.get('raporUrut') || 'no', cariR = '';
+    const korDirty = () => !!ubah && JSON.stringify(ubah) !== JSON.stringify(koreksiKelas(per, tabK));
+    const bolehPindah = async () => !korDirty() || await confirmBox('Koreksi belum disimpan', 'Pindah kelas dan buang koreksi nilai yang belum disimpan?', 'Buang', true);
 
     el.innerHTML = `
       ${fixedK ? '' : `<div class="toolbar card-flat"><div class="seg">${D.levels().map(lv => `<button class="seg-btn ${lv === level ? 'active' : ''}" data-lv="${lv}">Kelas ${lv}</button>`).join('')}</div><span class="grow"></span><span class="muted small">Periode: <b>${esc(per.label || '-')}</b> ${adaNR ? '' : '· STS (tanpa NR)'}</span></div>`}
@@ -728,30 +732,138 @@ PAGES.rapor = {
         ${(() => { const c = normCfg(per, level); return c.metode === 'NONE'
           ? `<p class="hint">${icon('info', 16)}<span>Sebelum mengirim, periksa kewajaran nilai semua kelas di <a href="#/normalisasi"><b>Normalisasi &amp; Cek Nilai</b></a>.</span></p>`
           : `<p class="hint warn">${icon('chart', 16)}<span>Normalisasi aktif: <b>${esc(NORMA_METODE[c.metode])}</b> · KKTP ${esc(c.kktp)}. Tabel di bawah sudah memakai nilai hasil normalisasi. Ubah di <a href="#/normalisasi"><b>Normalisasi &amp; Cek Nilai</b></a>.</span></p>`; })()}
-        <div id="rp-grid">${nilaiMap ? '' : skeleton(4)}</div>`;
+        <div class="rp-tools">
+          <label class="field-inline search"><span class="sr-only">Cari siswa</span>${icon('search', 16)}<input class="input" id="rp-cari" placeholder="Cari nama / NIS / NISN" autocomplete="off" value="${esc(cariR)}"></label>
+          <label class="field-inline"><span>Urutkan</span><select class="input sm" id="rp-urut"></select></label>
+          <span class="muted small" id="rp-cari-info"></span>
+          <span class="grow"></span>
+          <span class="muted small" id="rp-kor-info"></span>
+          <button class="btn btn-ghost btn-sm hidden" id="rp-kor-reset">${icon('undo', 16)}<span>Hapus semua koreksi</span></button>
+          ${saveBtn('rp-kor-save', 'Simpan Koreksi')}
+        </div>
+        <div id="rp-grid">${nilaiMap ? '' : skeleton(4)}</div>
+        <p class="muted small rp-kor-hint">${icon('edit', 14)} Klik angka untuk <b>mengoreksi</b> nilai rapor siswa (hanya di rapor; Bank Nilai tidak berubah). Kosongkan sel (Delete) untuk kembali ke nilai hitungan. Sel <span class="kor-swatch"></span> = sudah dikoreksi.</p>`;
       if (!nilaiMap) return;
-      const hasil = hitung(tabK);
-      if (!hasil.kolom.length) { $('#rp-grid').innerHTML = `<div class="empty-state">${icon('layers', 30)}<p>Susun kolom rapor dulu di panel kiri.</p></div>`; }
+      let hasil = hitung(tabK);
+      if (!hasil.kolom.length) { $('#rp-grid').innerHTML = `<div class="empty-state">${icon('layers', 30)}<p>Susun kolom rapor dulu di panel kiri.</p></div>`; $$('.rp-tools, .rp-kor-hint', box).forEach(x => x.classList.add('hidden')); }
       else {
+        if (!ubah) ubah = JSON.parse(JSON.stringify(koreksiKelas(per, tabK)));
+        const asli = {}; // nilai sebelum koreksi, per siswa
+        const isiAsli = () => { const h0 = hitung(tabK, false); h0.rows.forEach(r => { const o = { nr: r.nr }; r.vals.forEach((v, i) => { o['v' + i] = v; }); asli[r.id_siswa] = o; }); };
+        isiAsli();
+        const labelOf = key => key === 'nr' ? 'NR' : hasil.kolom[+key.slice(1)].label;
         const spec = raporGridSpec(hasil);
-        const g = new Grid($('#rp-grid'), { columns: spec.cols, groups: spec.groups, data: spec.data, footer: spec.footer, readOnly: true, rowNumbers: false, freeze: 0, height: '60vh' });
-        $('#rp-copy').onclick = async () => { await copyText(g.allTSV(true)); toast('Daftar nilai tersalin'); };
+        const dataOf = h => h.rows.map(r => { const o = { no: r.no, nis: r.nis, nisn: r.nisn, nama: r.nama, nr: r.nr ?? '', id_siswa: r.id_siswa, __kor: r.koreksi || {} }; r.vals.forEach((v, i) => { o['v' + i] = v ?? ''; }); return o; });
+        const nilaiCol = c => Object.assign({}, c, {
+          readOnly: false,
+          validate: v => v !== '' && v != null && (num(v) === null || num(v) < 0 || num(v) > 100) ? 'Nilai harus angka 0–100' : null,
+          cellClass: (v, row) => row.__kor && c.key in row.__kor ? 'koreksi' : '',
+          html: (v, row) => row.__kor && c.key in row.__kor ? `<span title="Nilai hitungan: ${esc(row.__kor[c.key] ?? 'kosong')}">${esc(v)}</span>` : esc(v ?? '')
+        });
+        const cols = spec.cols.map(c => /^(v\d+|nr)$/.test(c.key) ? nilaiCol(c) : Object.assign({}, c, { readOnly: true }));
+        // urutan & cari
+        const opsiUrut = [['no', 'No absen'], ['nama', 'Nama (A–Z)']]
+          .concat(hasil.adaNR ? [['nr-desc', 'NR tertinggi'], ['nr-asc', 'NR terendah']] : [])
+          .concat(hasil.kolom.flatMap((k, i) => [['v' + i + '-desc', k.label + ' tertinggi'], ['v' + i + '-asc', k.label + ' terendah']]))
+          .concat([['kor', 'Yang dikoreksi dulu']]);
+        if (!opsiUrut.some(o => o[0] === urutR)) urutR = 'no';
+        $('#rp-urut').innerHTML = opsiUrut.map(([v, l]) => `<option value="${v}" ${v === urutR ? 'selected' : ''}>${esc(l)}</option>`).join('');
+        const urutkan = data => {
+          const a = data.slice().sort((x, y) => x.no - y.no);
+          if (urutR === 'no') return a;
+          if (urutR === 'nama') return a.sort((x, y) => String(x.nama).localeCompare(String(y.nama), 'id'));
+          if (urutR === 'kor') return a.sort((x, y) => (Object.keys(y.__kor).length > 0) - (Object.keys(x.__kor).length > 0) || x.no - y.no);
+          const [key, dir] = urutR.split('-'), arah = dir === 'asc' ? 1 : -1;
+          return a.sort((x, y) => {
+            const vx = num(x[key]), vy = num(y[key]);
+            if (vx === null || vy === null) return (vx === null) - (vy === null) || x.no - y.no;
+            return (vx - vy) * arah || x.no - y.no;
+          });
+        };
+        const footer = data => {
+          const keys = cols.filter(c => /^(v\d+|nr)$/.test(c.key)).map(c => c.key);
+          const vals = k => data.map(r => num(r[k])).filter(v => v !== null);
+          const f = (t, fn) => [{ v: t, span: 4, align: 'center', cls: 'ft-label' }, ...keys.map(k => { const v = vals(k); return { v: v.length ? fn(v) : '', align: 'center', cls: 'num' }; })];
+          return [f('Jumlah', v => v.reduce((a, b) => a + b, 0)), f('Rata-Rata', v => Math.round(v.reduce((a, b) => a + b, 0) / v.length)), f('Nilai Tertinggi', v => Math.max(...v)), f('Nilai Terendah', v => Math.min(...v))];
+        };
+        const g = new Grid($('#rp-grid'), { columns: cols, groups: spec.groups, data: urutkan(dataOf(hasil)), footer, rowNumbers: false, allowInsert: false, freeze: 0, height: '60vh',
+          rowClass: r => !cariR.trim() ? '' : (cocokSiswa(r, cariR) ? 'row-hit' : 'row-dim'),
+          onChange: batch => {
+            batch.forEach(({ row, key }) => {
+              if (!/^(v\d+|nr)$/.test(key) || !row.id_siswa) return;
+              const v = num(row[key]), m = ubah[row.id_siswa] = ubah[row.id_siswa] || {};
+              const awal = (asli[row.id_siswa] || {})[key];
+              if (v === null || (v === awal && key !== 'nr')) delete m[labelOf(key)];
+              else m[labelOf(key)] = v;
+              if (key === 'nr' && v !== null && v === awal) delete m.NR;
+              if (!Object.keys(m).length) delete ubah[row.id_siswa];
+            });
+            segarkan();
+          }
+        });
+        // hitung ulang (NR & ringkasan) tanpa mengubah urutan baris yang sedang tampil
+        const segarkan = () => {
+          hasil = hitung(tabK);
+          const byId = {}; dataOf(hasil).forEach(o => { byId[o.id_siswa] = o; });
+          g.data.forEach(r => { const o = byId[r.id_siswa]; if (o) Object.keys(o).forEach(k => { if (k !== 'no') r[k] = o[k]; }); });
+          g.renderBody(); infoKor();
+        };
+        const infoKor = () => {
+          const n = Object.values(ubah).reduce((s, m) => s + Object.keys(m).length, 0);
+          $('#rp-kor-info').textContent = n ? `${n} nilai dikoreksi` : '';
+          $('#rp-kor-reset').classList.toggle('hidden', !n);
+          updateSaveBtn($('#rp-kor-save'), korDirty() ? 1 : 0);
+        };
+        infoKor();
+        const tampilCari = () => {
+          g.renderBody();
+          const hit = g.data.map((r, i) => cocokSiswa(r, cariR) ? i : -1).filter(i => i >= 0);
+          $('#rp-cari-info').textContent = cariR.trim() ? (hit.length ? `${hit.length} siswa cocok` : 'Tidak ada yang cocok') : '';
+          if (cariR.trim() && hit.length) { const td = g._td(hit[0], 3), w = g.wrap; if (td && w) w.scrollTop = Math.max(0, td.offsetTop - w.clientHeight / 2); }
+        };
+        $('#rp-cari').oninput = e => { cariR = e.target.value; tampilCari(); };
+        $('#rp-cari').onkeydown = e => { if (e.key === 'Escape') { cariR = ''; e.target.value = ''; tampilCari(); } };
+        if (cariR.trim()) tampilCari();
+        $('#rp-urut').onchange = e => {
+          urutR = e.target.value; Store.set('raporUrut', urutR);
+          const sorted = urutkan(g.data); g.data.splice(0, g.data.length, ...sorted);
+          g.anchor = g.focus = null; g.renderBody(); g.wrap.scrollTop = 0;
+        };
+        $('#rp-kor-save').onclick = e => withBusy(e.currentTarget, async () => {
+          if (hasGridErrors($('#rp-grid'))) return;
+          try {
+            await simpanKoreksi(per, tabK, ubah); ubah = JSON.parse(JSON.stringify(koreksiKelas(per, tabK)));
+            g.markClean(); infoKor();
+            toast(st(tabK) ? 'Koreksi tersimpan. Klik Kirim ke Wali Kelas agar wali kelas melihat nilai terbaru.' : 'Koreksi tersimpan', st(tabK) ? 'warn' : 'success', st(tabK) ? 5000 : 2500);
+          } catch (err) { toast(err.message, 'error'); }
+        }).then(infoKor);
+        $('#rp-kor-reset').onclick = async () => {
+          if (!await confirmBox('Hapus semua koreksi', `Semua koreksi nilai rapor kelas ${k.nama_kelas} kembali ke nilai hitungan. Lanjutkan? (Klik Simpan Koreksi sesudahnya.)`, 'Hapus', true)) return;
+          ubah = {}; segarkan();
+        };
+        // salin selalu urut no absen (siap tempel ke aplikasi rapor)
+        $('#rp-copy').onclick = async () => {
+          const rows = g.data.slice().sort((a, b) => a.no - b.no);
+          await copyText(toTSV([cols.map(c => c.title), ...rows.map(r => cols.map(c => r[c.key] ?? ''))])); toast('Daftar nilai tersalin (urut no absen)');
+        };
       }
       $('#rp-xls').onclick = () => { const h = hitung(tabK); const x = raporAOA(h, raporInfo(k, per)); exportXlsx(`Daftar Nilai ${k.nama_kelas} ${per.label}`, [{ name: k.nama_kelas, ...x }]); };
       $('#rp-send').onclick = () => kirimModal(ks, st);
     };
 
     // Hitung + normalisasi (pengaturan dari menu Normalisasi & Cek Nilai)
-    const hitung = idK => {
+    const hitung = (idK, pakaiKoreksi = true) => {
       const cfg = normCfg(per, level);
       const ids = cfg.metode === 'NONE' || cfg.lingkup === 'KELAS' ? [idK] : D.kelasByLevel(level).map(k => k.id_kelas);
       if (!ids.includes(idK)) ids.push(idK);
       return hitungRaporNorm({ per, kelasIds: ids, nilaiMap, cfg, rumus,
+        koreksi: pakaiKoreksi ? (id => id === tabK && ubah ? ubah : koreksiKelas(per, id)) : false,
         kolom: kolom.map(k => ({ label_kolom: k.label_kolom, tipe: k.tipe, sumber_penilaian: k.sumber.join(','), metode_gabung: k.metode_gabung })) })[idK];
     };
 
     const kirimModal = (ks, st) => {
       if (dirty()) return toast('Simpan susunan kolom dulu sebelum mengirim.', 'warn');
+      if (korDirty()) return toast('Simpan koreksi nilai dulu sebelum mengirim.', 'warn');
       if (!kolom.length) return toast('Belum ada kolom rapor.', 'warn');
       modal({
         title: 'Kirim Nilai ke Wali Kelas',
@@ -841,9 +953,10 @@ PAGES.rapor = {
       } catch (err) { toast(err.message, 'error'); }
     };
 
-    $('#rp-prev').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) { tabK = t.dataset.tab; drawPrev(); } });
+    $('#rp-prev').addEventListener('click', async e => { const t = e.target.closest('[data-tab]'); if (t && t.dataset.tab !== tabK) { if (!await bolehPindah()) return; tabK = t.dataset.tab; ubah = null; drawPrev(); } });
     $$('[data-lv]', el).forEach(b => b.onclick = async () => {
       if (dirty() && !await confirmBox('Perubahan belum disimpan', 'Ganti level dan buang perubahan susunan?', 'Buang', true)) return;
+      if (!await bolehPindah()) return; ubah = null;
       level = b.dataset.lv; Store.set('raporLevel', level); $$('[data-lv]', el).forEach(x => x.classList.toggle('active', x === b));
       loadSusunan(); drawSusun(); drawPrev();
     });
@@ -851,7 +964,7 @@ PAGES.rapor = {
     loadSusunan(); drawSusun(); drawPrev();
     loadNilai(per.id_periode, map => { nilaiMap = map; drawPrev(); }).catch(err => toast(err.message, 'error'));
     swr('kiriman', async () => (await Api.call('getKiriman')).data, d => { kiriman = d; if (nilaiMap) drawPrev(); }).catch(() => {});
-    return { isDirty: dirty };
+    return { isDirty: () => dirty() || korDirty() };
   }
 };
 

@@ -258,6 +258,14 @@ Situs diperbarui otomatis dalam 1–2 menit. Bila masih tampil versi lama: **Ctr
 4. Periksa tabel **Perbandingan Antar Kelas** dan **Cek Kelayakan** per siswa. **Tindak** berarti ada nilai kosong atau belum tuntas. **Periksa** berarti dikatrol banyak, nilai antar-kolom berbeda jauh (mungkin salah input), ASAS jauh dari nilai harian, nilai jauh di bawah rata-rata kelas, atau kehadiran rendah.
 5. Klik **Simpan Pengaturan**, lalu **Kirim ke Wali Kelas** (bisa dari halaman ini atau dari Nilai Rapor). Nilai di Bank Nilai tetap asli.
 
+### Cek, urutkan & koreksi nilai rapor (Nilai Rapor)
+Di **Pratinjau Daftar Nilai Rapor**:
+- **Cari** nama / NIS / NISN untuk langsung menemukan siswa.
+- **Urutkan**: No absen, Nama, NR tertinggi/terendah, setiap kolom (mis. ASAS tertinggi), atau *Yang dikoreksi dulu*. Nilai kosong selalu di bawah.
+- **Koreksi**: klik angka lalu ketik nilai baru. Bila kolom Materi/ASTS/ASAS dikoreksi, NR ikut dihitung ulang; NR juga bisa dikoreksi langsung. Sel yang dikoreksi berwarna oranye (arahkan kursor untuk melihat nilai hitungan aslinya). Kosongkan sel (Delete) untuk kembali ke nilai hitungan. Klik **Simpan Koreksi**.
+- Koreksi hanya berlaku di rapor (ikut ke wali kelas, Excel, Salin); nilai di Bank Nilai tidak berubah. Bila nilai sudah pernah dikirim, klik **Kirim ke Wali Kelas** lagi setelah menyimpan koreksi.
+- Tombol **Salin** selalu menyalin urut No absen, walau tabel sedang diurutkan.
+
 ### Urutkan menurut nilai (Bank Nilai)
 Di judul setiap kolom nilai ada tombol urut (ikon panah garis). Klik sekali: **nilai tertinggi di atas**. Klik lagi: **terendah di atas**. Klik ketiga kali: kembali ke urutan biasa. Nilai yang masih kosong selalu di paling bawah. Nilai tetap bisa diisi dan disimpan saat tabel sedang diurutkan. Untuk kembali cepat, klik tanda × pada label urutan atau pilih No absen / Tempat duduk / Nama.
 
